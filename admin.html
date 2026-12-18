@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Управление — Alzhelisa</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Montserrat,system-ui,sans-serif;font-weight:300;min-height:100vh}
+h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;color:var(--gold);font-size:34px;margin:0}
+.wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border-radius:30px;padding:10px 20px;border:1px solid var(--gold2);background:rgba(201,139,60,.25);color:var(--text)}
+button.ghost{background:transparent;border-color:var(--line)}
+button.danger{border-color:var(--danger);color:#f3b5a4;background:transparent}
+button:disabled{opacity:.5;cursor:wait}
+input,select,textarea{width:100%;background:rgba(255,226,170,.06);border:1px solid rgba(232,181,104,.3);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit;font-size:14px;color-scheme:dark}
+label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+.box{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);margin-bottom:16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:start}
+.thumb{width:100%;aspect-ratio:4/3;border-radius:12px;background:#0e0704 center/cover no-repeat;border:1px dashed var(--line)}
+.actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.msg{font-size:13px;color:var(--muted);min-height:1.2em}
+.msg.err{color:var(--danger)}
+.hidden{display:none!important}
+.login{max-width:380px;margin:12vh auto 0}
+@media(max-width:700px){.grid,.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+ <div id="loginView" class="login box">
+  <h1 style="text-align:center;margin-bottom:6px">Вход</h1>
+  <p class="msg" style="text-align:center;margin:0 0 18px">Панель администратора студии</p>
+  <form id="loginForm" style="display:grid;gap:12px">
+   <label>E-mail<input id="lEmail" type="email" autocomplete="username" required></label>
+   <label>Пароль<input id="lPass" type="password" autocomplete="current-password" required></label>
+   <button type="submit" id="lBtn">Войти</button>
+   <div id="lMsg" class="msg err"></div>
+  </form>
+ </div>
+
+ <div id="adminView" class="hidden">
+  <div class="top">
+   <h1>Услуги и цены</h1>
+   <div class="btns">
+    <button id="addBtn">+ Добавить услугу</button>
+    <button id="seedBtn" class="ghost">Загрузить примеры</button>
+    <button id="outBtn" class="ghost">Выйти</button>
+   </div>
+  </div>
+  <p id="gMsg" class="msg"></p>
+  <div id="list"></div>
+  <p class="msg">Изменения появляются на сайте после обновления страницы.</p>
+ </div>
+
+</div>
+
+<script type="module">
+import { db, auth, storage } from './fb.js';
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { collection, doc, getDocs, setDoc, deleteDoc, query, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const CATS = { massage: 'Массаж', spa: 'Spa-ритуалы', care: 'Уходы для тела' };
+
+const SEED = [
+ {category:'massage',name:'Классический массаж спины',duration:40,price:2500,description:'Снимает напряжение в спине, шее и плечах после рабочего дня.'},
+ {category:'massage',name:'Релакс-массаж всего тела',duration:60,price:4200,description:'Мягкие плавные движения, аромамасла и полная перезагрузка.'},
+ {category:'massage',name:'Лимфодренажный массаж',duration:60,price:4000,description:'Помогает уменьшить отёчность и вернуть лёгкость телу.'},
+ {category:'massage',name:'Антицеллюлитный массаж',duration:50,price:3800,description:'Интенсивная работа с проблемными зонами для упругости кожи.'},
+ {category:'massage',name:'Массаж лица и шеи',duration:30,price:2200,description:'Освежает лицо, смягчает мимические линии, дарит сияние.'},
+ {category:'massage',name:'Массаж стоп и голеней',duration:30,price:2000,description:'Для тех, кто много ходит или носит каблуки.'},
+ {category:'spa',name:'Ритуал «Тёплые камни»',duration:90,price:6500,description:'Прогрев базальтовыми камнями и глубокий расслабляющий массаж.'},
+ {category:'spa',name:'Ритуал «Шоколадное облако»',duration:90,price:6200,description:'Скраб, обёртывание и массаж с тёплым ароматом какао.'},
+ {category:'spa',name:'Ритуал «Восточная нега»',duration:120,price:8400,description:'Многоэтапный ритуал: пилинг, маска, массаж и чайная пауза.'},
+ {category:'spa',name:'Ритуал «Для двоих подруг»',duration:90,price:11800,description:'Спа-программа для двух гостий в одном кабинете.'},
+ {category:'care',name:'Скраб с морской солью',duration:30,price:1800,description:'Обновляет кожу и делает её бархатистой.'},
+ {category:'care',name:'Обёртывание водорослями',duration:60,price:3400,description:'Питает кожу минералами и тонизирует тело.'},
+ {category:'care',name:'Шоколадное обёртывание',duration:60,price:3600,description:'Согревающий уход с насыщенным ароматом.'},
+ {category:'care',name:'Парафинотерапия рук',duration:30,price:1500,description:'Мягкость и увлажнение кожи рук.'}
+];
+
+let services = [];
+
+/* ---------- вход ---------- */
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('lBtn').disabled = true; $('lMsg').textContent = '';
+  try {
+    await signInWithEmailAndPassword(auth, $('lEmail').value.trim(), $('lPass').value);
+  } catch (err) {
+    $('lMsg').textContent = 'Не удалось войти: проверьте e-mail и пароль';
+  } finally {
+    $('lBtn').disabled = false;
+  }
+});
+$('outBtn').addEventListener('click', () => signOut(auth));
+
+onAuthStateChanged(auth, user => {
+  $('loginView').classList.toggle('hidden', !!user);
+  $('adminView').classList.toggle('hidden', !user);
+  if (user) load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
+});
+
+function showGlobal(text, isErr) {
+  $('gMsg').textContent = text;
+  $('gMsg').className = 'msg' + (isErr ? ' err' : '');
+}
+
+/* ---------- данные ---------- */
+async function load() {
+  showGlobal('Загружаю…');
+  const snap = await getDocs(query(collection(db, 'services'), orderBy('order')));
+  services = [];
+  snap.forEach(d => services.push({ id: d.id, ...d.data() }));
+  showGlobal(services.length ? '' : 'Услуг пока нет. Нажмите «Загрузить примеры» или «Добавить услугу».');
+  render();
+}
+
+function render() {
+  $('list').innerHTML = '';
+  services.forEach(s => $('list').appendChild(card(s)));
+}
+
+function card(s) {
+  const el = document.createElement('div');
+  el.className = 'box';
+  el.innerHTML = `
+   <div class="row">
+    <div>
+     <div class="thumb"></div>
+     <label style="margin-top:10px">Фото
+      <input type="file" accept="image/*" class="f-file">
+     </label>
+    </div>
+    <div class="grid">
+     <label>Категория
+      <select class="f-cat">${Object.entries(CATS).map(([k, v]) => `<option value="${k}" ${s.category === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+     </label>
+     <label>Порядок (число)
+      <input class="f-order" type="number" value="${esc(s.order ?? 0)}">
+     </label>
+     <label style="grid-column:1/-1">Название
+      <input class="f-name" value="${esc(s.name || '')}">
+     </label>
+     <label>Длительность, мин
+      <input class="f-dur" type="number" min="0" value="${esc(s.duration ?? '')}">
+     </label>
+     <label>Цена, ₽
+      <input class="f-price" type="number" min="0" value="${esc(s.price ?? '')}">
+     </label>
+     <label style="grid-column:1/-1">Описание
+      <textarea class="f-desc" rows="2">${esc(s.description || '')}</textarea>
+     </label>
+    </div>
+   </div>
+   <div class="msg" style="margin-top:10px"></div>
+   <div class="actions">
+    <button class="danger f-del">Удалить</button>
+    <button class="f-save">Сохранить</button>
+   </div>`;
+
+  const thumb = el.querySelector('.thumb');
+  if (s.imageUrl) thumb.style.backgroundImage = `url("${s.imageUrl}")`;
+
+  el.querySelector('.f-file').addEventListener('change', e => {
+    const f = e.target.files[0];
+    if (f) thumb.style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
+  });
+  el.querySelector('.f-save').addEventListener('click', () => save(el, s));
+  el.querySelector('.f-del').addEventListener('click', () => remove(el, s));
+  return el;
+}
+
+function setMsg(el, text, isErr) {
+  const m = el.querySelector('.msg');
+  m.textContent = text;
+  m.className = 'msg' + (isErr ? ' err' : '');
+}
+
+async function save(el, s) {
+  const btn = el.querySelector('.f-save');
+  const name = el.querySelector('.f-name').value.trim();
+  const price = Number(el.querySelector('.f-price').value);
+  if (!name) return setMsg(el, 'Укажите название', true);
+  if (!(price >= 0)) return setMsg(el, 'Укажите цену', true);
+
+  btn.disabled = true;
+  setMsg(el, 'Сохраняю…');
+  try {
+    const id = s.id || doc(collection(db, 'services')).id;
+    let imageUrl = s.imageUrl || '';
+    const file = el.querySelector('.f-file').files[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) throw new Error('нужен файл изображения');
+      if (file.size > 5 * 1024 * 1024) throw new Error('фото больше 5 МБ, сожмите его');
+      const r = ref(storage, `services/${id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`);
+      await uploadBytes(r, file, { contentType: file.type });
+      imageUrl = await getDownloadURL(r);
+    }
+    const data = {
+      category: el.querySelector('.f-cat').value,
+      name,
+      duration: Number(el.querySelector('.f-dur').value) || 0,
+      price,
+      description: el.querySelector('.f-desc').value.trim(),
+      imageUrl,
+      order: Number(el.querySelector('.f-order').value) || 0
+    };
+    await setDoc(doc(db, 'services', id), data);
+    Object.assign(s, data, { id });
+    el.querySelector('.f-file').value = '';
+    setMsg(el, 'Сохранено ✓');
+  } catch (err) {
+    setMsg(el, 'Ошибка: ' + (err.message || err), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function remove(el, s) {
+  if (!s.id) {
+    services = services.filter(x => x !== s);
+    el.remove();
+    return;
+  }
+  if (!confirm(`Удалить услугу «${s.name || ''}»?`)) return;
+  try {
+    await deleteDoc(doc(db, 'services', s.id));
+    services = services.filter(x => x !== s);
+    el.remove();
+  } catch (err) {
+    setMsg(el, 'Не удалось удалить: ' + err.message, true);
+  }
+}
+
+/* ---------- кнопки ---------- */
+$('addBtn').addEventListener('click', () => {
+  const s = { id: null, category: 'massage', name: '', duration: 60, price: '', description: '', imageUrl: '', order: (services.length + 1) * 10 };
+  services.push(s);
+  const el = card(s);
+  $('list').appendChild(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+$('seedBtn').addEventListener('click', async () => {
+  if (services.length && !confirm('В базе уже есть услуги. Добавить к ним примеры?')) return;
+  const batch = writeBatch(db);
+  SEED.forEach((x, i) => batch.set(doc(collection(db, 'services')), { ...x, imageUrl: '', order: (i + 1) * 10 }));
+  try {
+    await batch.commit();
+    await load();
+  } catch (err) {
+    showGlobal('Не удалось загрузить примеры: ' + err.message, true);
+  }
+});
+</script>
+</body>
+</html>

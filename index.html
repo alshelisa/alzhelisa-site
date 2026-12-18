@@ -121,6 +121,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .price{font-family:var(--serif);font-size:28px;color:var(--gold)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .note{text-align:center;color:#8f7d66;font-size:12.5px;margin-top:26px}
+.cimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:4px}
 </style>
 <section id="services">
  <div class="wrap">
@@ -258,7 +259,7 @@ label.has-err .err{display:block}
 </section>
 
 <footer style="padding:34px 0;border-top:1px solid rgba(232,181,104,.15);text-align:center;color:var(--muted);font-size:13px">
- <div class="wrap"><span class="gold" style="font-family:'Great Vibes',cursive;font-size:30px">Alzhelisa</span><br>Студия массажа и Spa только для женщин · <span id="yr"></span></div>
+ <div class="wrap"><span class="gold" style="font-family:'Great Vibes',cursive;font-size:30px">Alzhelisa</span><br>Студия массажа и Spa только для женщин · <span id="yr"></span><br><a href="admin.html" style="opacity:.45;font-size:12px">Управление</a></div>
 </footer>
 
 <!-- МОДАЛКА -->
@@ -347,13 +348,17 @@ $$('section[id]').forEach(function(s){io.observe(s)});
 /* услуги */
 function render(){
  $$('#tabs button').forEach(function(b){var on=b.dataset.tab===curTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
- $('#grid').innerHTML=DATA[curTab].map(function(s,i){return '<article class="card" style="animation-delay:'+i*60+'ms"><h3>'+s[0]+'</h3><p>'+s[3]+'</p><div class="meta"><div><span class="price">'+s[2]+'</span><small>'+s[1]+'</small></div><button class="btn sm" data-svc="'+s[0]+'">Записаться</button></div></article>'}).join('');
+ $('#grid').innerHTML=DATA[curTab].map(function(s,i){return '<article class="card" style="animation-delay:'+i*60+'ms">'+(s[4]?'<img class="cimg" src="'+s[4]+'" alt="" loading="lazy">':'')+'<h3>'+s[0]+'</h3><p>'+s[3]+'</p><div class="meta"><div><span class="price">'+s[2]+'</span><small>'+s[1]+'</small></div><button class="btn sm" data-svc="'+s[0]+'">Записаться</button></div></article>'}).join('');
 }
 function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
 $$('#tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
 $$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
 $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(b)openBook(b.dataset.svc)});
 render();
+
+function fillSvc(){var names=[];Object.keys(DATA).forEach(function(k){DATA[k].forEach(function(s){names.push(s[0])})});$('#b-service').innerHTML=names.map(function(n){return '<option>'+n+'</option>'}).join('');}
+/* вызывается загрузчиком из базы данных */
+window.applyServices=function(d){['massage','spa','care'].forEach(function(k){DATA[k]=d[k]||[]});fillSvc();render();};
 
 /* счётчики */
 var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;co.unobserve(e.target);var n=+e.target.dataset.count,t=0;var iv=setInterval(function(){t++;e.target.textContent=Math.round(n*t/30);if(t>=30)clearInterval(iv)},30)})},{threshold:.6});
@@ -372,8 +377,7 @@ function copy(text,btn,label){
 $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy($(b.dataset.copy).textContent,b)})});
 
 /* форма записи */
-var svcNames=[];Object.keys(DATA).forEach(function(k){DATA[k].forEach(function(s){svcNames.push(s[0])})});
-$('#b-service').innerHTML=svcNames.map(function(n){return '<option>'+n+'</option>'}).join('');
+fillSvc();
 var times=[];for(var h=10;h<=20;h++)times.push((h<10?'0':'')+h+':00');
 $('#b-time').innerHTML=times.map(function(t){return '<option>'+t+'</option>'}).join('');
 function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
@@ -428,5 +432,21 @@ $('#certForm').addEventListener('submit',function(e){
 })();
 </script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+<script type="module">
+import { db } from './fb.js';
+import { collection, getDocs, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' ') + ' ₽';
+getDocs(query(collection(db, 'services'), orderBy('order')))
+  .then(snap => {
+    if (snap.empty) return; // пока в базе пусто, остаются примеры по умолчанию
+    const d = { massage: [], spa: [], care: [] };
+    snap.forEach(x => {
+      const s = x.data();
+      if (d[s.category]) d[s.category].push([s.name, (s.duration || 0) + ' мин', money(s.price), s.description || '', s.imageUrl || '']);
+    });
+    if (window.applyServices) window.applyServices(d);
+  })
+  .catch(() => { /* нет связи с базой: сайт покажет примеры */ });
+</script>
 </body>
 </html>
