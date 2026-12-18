@@ -1,0 +1,156 @@
+// Общая логика расписания и заявок. Все даты и время — по часовому поясу студии.
+import { db } from './fb.js';
+import { collection, doc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+
+export const DAY = 86400000, STEP = 30, REST = 15;
+export const WEEKDAYS = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+export const WEEKDAYS_FULL = ['Воскресенье','Понедельник','Вторник','Среда','Четверг','Пятница','Суббота'];
+export const STATUS = {new:'Новая',confirmed:'Подтверждена',completed:'Выполнена',cancelled:'Отменена'};
+export const emptySlots = () => Array(48).fill('');
+export const timeText = m => String(Math.floor(m / 60)).padStart(2,'0') + ':' + String(m % 60).padStart(2,'0');
+export const slotText = s => timeText(s * STEP);
+export function timeNumber(v) {
+  if (!/^\d{2}:\d{2}$/.test(v || '')) return NaN;
+  const [h,m] = v.split(':').map(Number);
+  return h >= 0 && h < 24 && m >= 0 && m < 60 ? h*60+m : NaN;
+}
+export function parseDay(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return NaN;
+  const ms = Date.parse(value + 'T00:00:00Z');
+  if (!Number.isFinite(ms)) return NaN;
+  const day = ms/DAY;
+  return dateText(day) === value ? day : NaN;
+}
+export function dateText(day) { return new Date(day*DAY).toISOString().slice(0,10); }
+export function displayDate(day) { return dateText(day).split('-').reverse().join('.'); }
+export function weekday(day) { return ((day+4)%7+7)%7; }
+export function localNow(offset, now=Date.now()) {
+  const ms=now+offset*60000, day=Math.floor(ms/DAY);
+  return {day, minute:(ms-day*DAY)/60000};
+}
+export const blockCount = duration => Math.ceil((duration+REST)/STEP);
+export function defaultSchedule() {
+  return {utcOffsetMinutes:300,requireRestBeforeClose:true,days:WEEKDAYS.map((_,i)=>({
+    enabled:true,start:(i===0||i===6)?660:600,end:(i===0||i===6)?1200:1260,breaks:[]
+  }))};
+}
+export function compileSchedule(input) {
+  if (!Number.isInteger(input.utcOffsetMinutes)||input.utcOffsetMinutes < -720||input.utcOffsetMinutes>840) throw Error('Укажите корректный часовой пояс UTC.');
+  if (typeof input.requireRestBeforeClose!=='boolean'||!Array.isArray(input.days)||input.days.length!==7) throw Error('Некорректное расписание.');
+  const days=input.days.map((d,i)=>{
+    if (typeof d.enabled!=='boolean'||!Number.isInteger(d.start)||!Number.isInteger(d.end)||d.start<0||d.end>1439||d.start>=d.end)
+      throw Error(WEEKDAYS_FULL[i]+': начало должно быть раньше конца.');
+    const breaks=(d.breaks||[]).map(x=>({start:x.start,end:x.end})).sort((a,b)=>a.start-b.start);
+    breaks.forEach((b,j)=>{
+      if (!Number.isInteger(b.start)||!Number.isInteger(b.end)||b.start>=b.end||b.start<d.start||b.end>d.end||(j&&b.start<breaks[j-1].end))
+        throw Error(WEEKDAYS_FULL[i]+': перерывы должны быть внутри рабочего времени и не пересекаться.');
+    });
+    const maxProcedure=Array(48).fill(0), maxBlock=Array(48).fill(0);
+    if(d.enabled) for(let slot=0;slot<48;slot++){
+      const m=slot*STEP;
+      if(m<d.start||m>=d.end||breaks.some(b=>m>=b.start&&m<b.end))continue;
+      const next=breaks.find(b=>b.start>m);
+      const boundary=next?next.start:d.end;
+      maxProcedure[slot]=boundary-m;
+      maxBlock[slot]=next||input.requireRestBeforeClose?boundary-m:1470-m;
+    }
+    return {enabled:d.enabled,start:d.start,end:d.end,breaks,maxProcedure,maxBlock};
+  });
+  return {utcOffsetMinutes:input.utcOffsetMinutes,requireRestBeforeClose:input.requireRestBeforeClose,days};
+}
+export function fitsSchedule(schedule,day,slot,duration) {
+  if(!schedule||!Number.isInteger(day)||!Number.isInteger(slot)||slot<0||slot>47||!Number.isInteger(duration)||duration<1)return false;
+  const d=schedule.days?.[weekday(day)];
+  return !!d?.enabled && duration<=d.maxProcedure?.[slot] && duration+REST<=d.maxBlock?.[slot];
+}
+export function portions(day,slot,count) {
+  const end=slot+count;
+  const parts=[{day,start:slot,end:Math.min(48,end)}];
+  if(end>48)parts.push({day:day+1,start:0,end:end-48});
+  return parts;
+}
+export function availableSlots(schedule,day,duration,occupied,now=Date.now()) {
+  if(!schedule||!Number.isInteger(day)||!Number.isInteger(duration)||duration<=0)return [];
+  const local=localNow(schedule.utcOffsetMinutes,now);
+  if(day<local.day||day>local.day+365)return [];
+  return Array.from({length:48},(_,i)=>i).filter(slot=>
+    (day!==local.day||slot*STEP>local.minute) && fitsSchedule(schedule,day,slot,duration) &&
+    portions(day,slot,blockCount(duration)).every(p=>{
+      const slots=occupied[p.day];
+      return Array.isArray(slots)&&slots.length===48&&slots.slice(p.start,p.end).every(x=>x==='');
+    })
+  );
+}
+export function readBusy(snap) {
+  if(!snap.exists()) return emptySlots();
+  const slots=snap.data().slots;
+  if(!Array.isArray(slots)||slots.length!==48||!slots.every(v=>typeof v==='string')) throw Error('Некорректные данные занятости.');
+  return slots.slice();
+}
+export function watchSchedule(onValue,onError) {
+  return onSnapshot(doc(db,'settings','schedule'),s=>{
+    try {onValue(s.exists()?compileSchedule(s.data()):null);}catch(e){onError(e);}
+  },onError);
+}
+export function watchBusy(day,onValue,onError) {
+  return onSnapshot(doc(db,'busy',String(day)),{includeMetadataChanges:true},s=>{
+    if(s.metadata?.fromCache)return;
+    try{onValue(readBusy(s));}catch(e){onError(e);}
+  },onError);
+}
+export async function createBooking(input) {
+  const booking=doc(collection(db,'bookings'));
+  return runTransaction(db,async tx=>{
+    const scheduleSnap=await tx.get(doc(db,'settings','schedule'));
+    const serviceSnap=await tx.get(doc(db,'services',input.serviceId));
+    if(!scheduleSnap.exists())throw Error('Расписание ещё не настроено.');
+    if(!serviceSnap.exists())throw Error('Услуга больше недоступна.');
+    const schedule=compileSchedule(scheduleSnap.data()), service=serviceSnap.data();
+    const duration=Number(service.duration);
+    const slot=Number(input.startSlot), day=Number(input.day), count=blockCount(duration);
+    if(!Number.isInteger(duration)||duration<1||!fitsSchedule(schedule,day,slot,duration))throw Error('Это время недоступно. Выберите другое.');
+    const now=localNow(schedule.utcOffsetMinutes);
+    if(day<now.day||day>now.day+365||(day===now.day&&slot*STEP<=now.minute))throw Error('Выберите будущее время.');
+    if(duration!==input.duration||service.name!==input.serviceName||service.price!==input.price)throw Error('Услуга изменилась. Выберите её заново.');
+    const name=input.name.trim(),phone=input.phone.trim(),note=input.note.trim();
+    if(name.length<2||name.length>100||phone.replace(/\D/g,'').length<10||phone.length>32||note.length>1000)throw Error('Проверьте имя, телефон и пожелания.');
+    const data={serviceId:input.serviceId,serviceName:service.name,duration,price:service.price,
+      day,startSlot:slot,slotCount:count,utcOffsetMinutes:schedule.utcOffsetMinutes,
+      name,phone,note,status:'new',createdAt:serverTimestamp()};
+    const parts=portions(day,slot,count);
+    const refs=parts.map(p=>doc(db,'busy',String(p.day)));
+    const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
+    const updated=snapshots.map((snap,i)=>{
+      const slots=readBusy(snap), p=parts[i];
+      if(!slots.slice(p.start,p.end).every(x=>x===''))throw Error('Это время уже занято. Выберите другое.');
+      slots.fill(booking.id,p.start,p.end);return slots;
+    });
+    tx.set(booking,data);
+    refs.forEach((ref,i)=>tx.set(ref,{slots:updated[i],lastBookingId:booking.id}));
+    return booking.id;
+  });
+}
+export async function changeBooking(id,action) {
+  const ref=doc(db,'bookings',id);
+  return runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists())throw Error('Запись уже удалена.');
+    const b=snap.data();
+    if(action==='confirmed'||action==='completed'){
+      if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
+      tx.update(ref,{status:action});return;
+    }
+    if(action!=='cancelled'&&action!=='delete')throw Error('Неизвестное действие.');
+    if(action==='cancelled'&&!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
+    const parts=portions(b.day,b.startSlot,b.slotCount);
+    const refs=parts.map(p=>doc(db,'busy',String(p.day)));
+    const snaps=await Promise.all(refs.map(r=>tx.get(r)));
+    snaps.forEach((ss,i)=>{
+      if(!ss.exists())return;
+      const slots=readBusy(ss),p=parts[i];let changed=false;
+      for(let j=p.start;j<p.end;j++)if(slots[j]===id){slots[j]='';changed=true;}
+      if(changed)tx.set(refs[i],{slots,lastBookingId:''});
+    });
+    if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled'});
+  });
+}

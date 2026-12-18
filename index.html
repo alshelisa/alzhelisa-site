@@ -134,8 +134,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
    <button data-tab="spa" role="tab">Spa-ритуалы</button>
    <button data-tab="care" role="tab">Косметология</button>
   </div>
-  <div class="grid" id="grid"></div>
-  <p class="note">Цены и длительность в этом разделе — примерные, замените их на актуальные.</p>
+  <div class="grid" id="grid"><p class="note" style="grid-column:1/-1" role="status">Загружаем услуги…</p></div>
  </div>
 </section>
 
@@ -270,11 +269,11 @@ label.has-err .err{display:block}
    <div class="cc"><small>Телефон</small><b id="v-phone">+7 (900) 000-00-00</b><button class="btn sm ghost" data-copy="#v-phone">Скопировать номер</button></div>
    <div class="cc"><small>Адрес</small><b id="v-addr">г. Ваш город, ул. Примерная, 1</b><button class="btn sm ghost" data-copy="#v-addr">Скопировать адрес</button></div>
    <div class="cc"><small>Время работы</small>
-    <ul class="hours" id="hours"><li data-d="1"><span>Пн</span><span>10:00 – 21:00</span></li><li data-d="2"><span>Вт</span><span>10:00 – 21:00</span></li><li data-d="3"><span>Ср</span><span>10:00 – 21:00</span></li><li data-d="4"><span>Чт</span><span>10:00 – 21:00</span></li><li data-d="5"><span>Пт</span><span>10:00 – 21:00</span></li><li data-d="6"><span>Сб</span><span>11:00 – 20:00</span></li><li data-d="0"><span>Вс</span><span>11:00 – 20:00</span></li></ul>
+    <ul class="hours" id="hours"><li>Загружаем расписание…</li></ul>
    </div>
   </div>
   <div class="social"><button class="btn" data-book>Записаться онлайн</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
-  <p class="note" style="text-align:center;margin-top:24px;color:#8f7d66;font-size:12.5px">Телефон, адрес и часы работы — пример, замените их реальными данными.</p>
+  <p class="note" style="text-align:center;margin-top:24px;color:#8f7d66;font-size:12.5px">Телефон и адрес — пример, замените их реальными данными.</p>
  </div>
 </section>
 
@@ -305,17 +304,19 @@ label.has-err .err{display:block}
   <button class="x" id="x" aria-label="Закрыть">×</button>
   <form id="bookForm" novalidate>
    <h3 class="gold" id="m-title">Запись на сеанс</h3>
-   <p class="lead">Оставьте данные — мастер подберёт удобное время</p>
+   <p class="lead">Выберите удобное время. Администратор подтвердит вашу запись.</p>
    <div class="form">
-    <label>Услуга<select id="b-service"></select></label>
+    <label>Услуга<select id="b-service" required><option value="">Загружаем услуги…</option></select></label>
     <div class="row2">
      <label>Дата<input id="b-date" type="date"><span class="err">Выберите дату</span></label>
-     <label>Время<select id="b-time"></select></label>
+     <label>Время<select id="b-time" required disabled><option value="">Выберите дату и услугу</option></select></label>
     </div>
-    <label>Ваше имя<input id="b-name" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
-    <label>Телефон<input id="b-phone" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
-    <label>Пожелания<textarea id="b-note" rows="2" placeholder="Необязательно"></textarea></label>
-    <button class="btn" type="submit">Отправить заявку</button>
+    <label>Ваше имя<input id="b-name" maxlength="100" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
+    <label>Телефон<input id="b-phone" maxlength="32" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
+    <label>Пожелания<textarea id="b-note" maxlength="1000" rows="2" placeholder="Необязательно"></textarea></label>
+    <p id="b-msg" class="warn" role="status" aria-live="polite"></p>
+     <p id="b-error" class="warn" style="color:#f0a68e" role="alert"></p>
+     <button class="btn" type="submit" id="b-submit" disabled>Отправить заявку</button>
    </div>
   </form>
   <div id="done" class="hide">
@@ -323,35 +324,23 @@ label.has-err .err{display:block}
    <h3 class="gold" id="d-title">Заявка готова</h3>
    <div class="sum" id="d-sum"></div>
    <button class="btn" id="d-copy">Скопировать текст заявки</button>
-   <p class="warn">Сайт пока не подключён к приёму заявок: скопируйте текст и отправьте администратору студии.</p>
+   <p class="warn" id="d-warn">Сайт пока не подключён к приёму заявок: скопируйте текст и отправьте администратору студии.</p>
    <button class="btn ghost" id="d-close" style="margin-top:12px">Закрыть</button>
   </div>
  </div>
 </div>
 
-<script>
+<script type="module">
+import { db } from './fb.js';
+import { collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS } from './booking.js';
 (function(){
 var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
-var DATA={
- massage:[
-  ["Классический массаж спины","40 мин","2 500 ₽","Снимает напряжение в спине, шее и плечах после рабочего дня."],
-  ["Релакс-массаж всего тела","60 мин","4 200 ₽","Мягкие плавные движения, аромамасла и полная перезагрузка."],
-  ["Лимфодренажный массаж","60 мин","4 000 ₽","Помогает уменьшить отёчность и вернуть лёгкость телу."],
-  ["Антицеллюлитный массаж","50 мин","3 800 ₽","Интенсивная работа с проблемными зонами для упругости кожи."],
-  ["Массаж лица и шеи","30 мин","2 200 ₽","Освежает лицо, смягчает мимические линии, дарит сияние."],
-  ["Массаж стоп и голеней","30 мин","2 000 ₽","Для тех, кто много ходит или носит каблуки."]],
- spa:[
-  ["Ритуал «Тёплые камни»","90 мин","6 500 ₽","Прогрев базальтовыми камнями и глубокий расслабляющий массаж."],
-  ["Ритуал «Шоколадное облако»","90 мин","6 200 ₽","Скраб, обёртывание и массаж с тёплым ароматом какао."],
-  ["Ритуал «Восточная нега»","120 мин","8 400 ₽","Многоэтапный ритуал: пилинг, маска, массаж и чайная пауза."],
-  ["Ритуал «Для двоих подруг»","90 мин","11 800 ₽","Спа-программа для двух гостий в одном кабинете."]],
- care:[
-  ["Скраб с морской солью","30 мин","1 800 ₽","Обновляет кожу и делает её бархатистой."],
-  ["Обёртывание водорослями","60 мин","3 400 ₽","Питает кожу минералами и тонизирует тело."],
-  ["Шоколадное обёртывание","60 мин","3 600 ₽","Согревающий уход с насыщенным ароматом."],
-  ["Парафинотерапия рук","30 мин","1 500 ₽","Мягкость и увлажнение кожи рук."]]
-};
-var PROMO=["Студия только для женщин — здесь вам спокойно","Ароматы, тепло и тишина — в каждом кабинете","Подарите близкой время для себя: сертификат от 3 000 ₽"];
+ var DATA={massage:[],spa:[],care:[]};
+ var serviceState='loading', schedule=null, scheduleState='loading', busy={}, busyUnsubs=[], watchVersion=0, submitting=false, currentDay=null;
+ var esc=function(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
+ var allServices=()=>Object.values(DATA).flat();
+ var selectedService=()=>allServices().find(s=>s.id===$('#b-service').value);
 var curTab="massage";
 
 /* прокрутка и меню */
@@ -366,27 +355,53 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isInter
 $$('section[id]').forEach(function(s){io.observe(s)});
 
 /* услуги */
-function render(){
- $$('#tabs button').forEach(function(b){var on=b.dataset.tab===curTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
- $('#grid').innerHTML=DATA[curTab].map(function(s,i){return '<article class="card" style="animation-delay:'+i*60+'ms">'+(s[4]?'<img class="cimg" src="'+s[4]+'" alt="" loading="lazy">':'')+'<h3>'+s[0]+'</h3><p>'+s[3]+'</p><div class="meta"><div><span class="price">'+s[2]+'</span><small>'+s[1]+'</small></div><button class="btn sm" data-svc="'+s[0]+'">Записаться</button></div></article>'}).join('');
-}
-function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
-$$('#tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
-$$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
-$('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(b)openBook(b.dataset.svc)});
-render();
-
-function fillSvc(){var names=[];Object.keys(DATA).forEach(function(k){DATA[k].forEach(function(s){names.push(s[0])})});$('#b-service').innerHTML=names.map(function(n){return '<option>'+n+'</option>'}).join('');}
-/* вызывается загрузчиком из базы данных */
-window.applyServices=function(d){['massage','spa','care'].forEach(function(k){DATA[k]=d[k]||[]});fillSvc();render();};
+ function render(){
+  $$('#tabs button').forEach(function(b){var on=b.dataset.tab===curTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
+  var list=DATA[curTab];
+  var message=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Не удалось загрузить услуги. Обновите страницу.':'Услуги скоро появятся';
+  $('#grid').innerHTML=list.length?list.map(function(s,i){
+   var img=/^images\/[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(s.imageUrl||'')?'<img class="cimg" src="'+esc(s.imageUrl)+'" alt="" loading="lazy">':'';
+   return '<article class="card" style="animation-delay:'+i*60+'ms">'+img+'<h3>'+esc(s.name)+'</h3><p>'+esc(s.description)+'</p><div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">Записаться</button></div></article>';
+  }).join(''):'<p class="note" style="grid-column:1/-1" role="status">'+message+'</p>';
+ }
+ function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
+ $$('#tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
+ $$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
+ $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(b)openBook(b.dataset.svc)});
+ render();
+ function fillSvc(){
+  var sel=$('#b-service'), previous=sel.value, list=allServices();
+  sel.replaceChildren();
+  if(!list.length){var empty=new Option(serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Ошибка загрузки':'Услуги скоро появятся','');sel.add(empty);sel.disabled=true;}
+  else{list.forEach(s=>sel.add(new Option(s.name+' · '+s.duration+' мин',s.id)));sel.disabled=false;if(list.some(s=>s.id===previous))sel.value=previous;}
+  renderTimes();
+ }
+ onSnapshot(collection(db,'services'),{includeMetadataChanges:true},snap=>{
+  if(snap.metadata?.fromCache&&snap.empty&&serviceState==='loading')return;
+  var d={massage:[],spa:[],care:[]};
+  snap.forEach(x=>{var s=x.data();if(d[s.category]&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=300&&Number.isInteger(s.duration)&&s.duration>0&&typeof s.price==='number'&&s.price>=0)d[s.category].push({...s,id:x.id});});
+  Object.values(d).forEach(a=>a.sort((x,y)=>(Number(x.order)||0)-(Number(y.order)||0)||x.name.localeCompare(y.name,'ru')));
+  DATA=d;serviceState='ready';render();fillSvc();
+ },()=>{DATA={massage:[],spa:[],care:[]};serviceState='error';render();fillSvc();});
 
 /* счётчики */
 var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;co.unobserve(e.target);var n=+e.target.dataset.count,t=0;var iv=setInterval(function(){t++;e.target.textContent=Math.round(n*t/30);if(t>=30)clearInterval(iv)},30)})},{threshold:.6});
 $$('[data-count]').forEach(function(c){co.observe(c)});
 
-/* время работы */
-var td=new Date().getDay();$$('#hours li').forEach(function(l){if(+l.dataset.d===td)l.classList.add('today')});
-$('#yr').textContent=new Date().getFullYear();
+ /* время работы */
+ function renderHours(){
+  var list=$('#hours');list.replaceChildren();
+  if(!schedule){var li=document.createElement('li');li.textContent=scheduleState==='loading'?'Загружаем расписание…':scheduleState==='error'?'Расписание недоступно':'Расписание пока не настроено';list.append(li);return;}
+  var td=weekday(localNow(schedule.utcOffsetMinutes).day);
+  [1,2,3,4,5,6,0].forEach(i=>{
+   var li=document.createElement('li'), left=document.createElement('span'), right=document.createElement('span'), d=schedule.days[i];
+   left.textContent=WEEKDAYS[i];right.textContent=d.enabled?timeText(d.start)+' – '+timeText(d.end):'Выходной';
+   if(i===td)li.classList.add('today');li.append(left,right);list.append(li);
+   if(d.enabled&&d.breaks.length){var br=document.createElement('li');br.style.fontSize='12px';br.style.color='var(--muted)';br.textContent='Перерывы: '+d.breaks.map(x=>timeText(x.start)+'–'+timeText(x.end)).join(', ');list.append(br);}
+  });
+ }
+ $('#yr').textContent=new Date().getFullYear();
+ watchSchedule(v=>{schedule=v;scheduleState='ready';renderHours();if($('#ov').classList.contains('open')){updateDateBounds();observeDay();}else renderTimes();},()=>{schedule=null;scheduleState='error';renderHours();renderTimes();});
 
 /* копирование */
 function copy(text,btn,label){
@@ -396,43 +411,91 @@ function copy(text,btn,label){
 }
 $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy($(b.dataset.copy).textContent,b)})});
 
-/* форма записи */
-fillSvc();
-var times=[];for(var h=10;h<=20;h++)times.push((h<10?'0':'')+h+':00');
-$('#b-time').innerHTML=times.map(function(t){return '<option>'+t+'</option>'}).join('');
-function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
-var today=new Date();$('#b-date').min=iso(today);
-var ov=$('#ov'),lastFocus;
-function openModal(){lastFocus=document.activeElement;ov.classList.add('open');document.body.style.overflow='hidden';closeMenu()}
-function closeModal(){ov.classList.remove('open');document.body.style.overflow='';if(lastFocus&&lastFocus.focus)lastFocus.focus()}
-function openBook(svc){
- $('#bookForm').classList.remove('hide');$('#done').classList.add('hide');
- if(svc)$('#b-service').value=svc;
- if(!$('#b-date').value)$('#b-date').value=iso(new Date(today.getTime()+864e5));
- openModal();setTimeout(function(){$('#b-name').focus()},60);
-}
-$$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
-$('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
-ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
-addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))closeModal()});
-function digits(s){return s.replace(/\D/g,'').length}
-function check(input,ok){input.classList.toggle('bad',!ok);var l=input.closest('label');if(l)l.classList.toggle('has-err',!ok);return ok}
-function showDone(title,text){
- $('#bookForm').classList.add('hide');$('#done').classList.remove('hide');
- $('#d-title').textContent=title;$('#d-sum').textContent=text;
- $('#d-copy').onclick=function(){copy(text,this)};
- openModal();
-}
-function fmtDate(v){var p=v.split('-');return p[2]+'.'+p[1]+'.'+p[0]}
-$('#bookForm').addEventListener('submit',function(e){
- e.preventDefault();
- var a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),digits($('#b-phone').value)>=10),c=check($('#b-date'),!!$('#b-date').value);
- if(!(a&&b&&c))return;
- var t='Заявка на запись — Alzhelisa\nУслуга: '+$('#b-service').value+'\nДата и время: '+fmtDate($('#b-date').value)+', '+$('#b-time').value+'\nИмя: '+$('#b-name').value.trim()+'\nТелефон: '+$('#b-phone').value.trim()+($('#b-note').value.trim()?'\nПожелания: '+$('#b-note').value.trim():'');
- showDone('Заявка готова',t);
- ['b-name','b-phone','b-note'].forEach(function(i){$('#'+i).value=''});
-});
-['b-name','b-phone','b-date'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});
+ /* форма записи */
+ var ov=$('#ov'),lastFocus, busyError=false;
+ function setBookingMessage(t){$('#b-msg').textContent=t||'';}
+ function setBookingError(t){$('#b-error').textContent=t||'';}
+ function updateDateBounds(){
+  if(!schedule)return;
+  const today=localNow(schedule.utcOffsetMinutes).day, el=$('#b-date');
+  el.min=dateText(today);el.max=dateText(today+365);
+  if(!el.value||parseDay(el.value)<today||parseDay(el.value)>today+365)el.value=dateText(today);
+ }
+ function stopBusy(){busyUnsubs.forEach(f=>f());busyUnsubs=[];busy={};currentDay=null;watchVersion++;}
+ function observeDay(){
+  stopBusy();busyError=false;setBookingError('');
+  const day=parseDay($('#b-date').value);if(!schedule||!Number.isInteger(day)){renderTimes();return;}
+  currentDay=day;const generation=watchVersion;
+  [day,day+1].forEach(d=>busyUnsubs.push(watchBusy(d,slots=>{if(generation!==watchVersion)return;busy[d]=slots;renderTimes();},()=>{if(generation!==watchVersion)return;busyError=true;renderTimes();})));
+  renderTimes();
+ }
+ function renderTimes(){
+  const sel=$('#b-time'), old=sel.value, svc=selectedService(), day=parseDay($('#b-date').value);
+  let list=[], message='';
+  if(!schedule)message=scheduleState==='loading'?'Загружаем расписание…':scheduleState==='error'?'Не удалось загрузить расписание':'Расписание пока не настроено';
+  else if(!svc)message=serviceState==='loading'?'Загружаем услуги…':'Выберите услугу';
+  else if(!Number.isInteger(day))message='Выберите дату';
+  else if(busyError)message='Не удалось проверить свободное время. Выберите дату заново.';
+  else if(currentDay!==day||!busy[day]||!busy[day+1])message='Проверяем свободное время…';
+  else{list=availableSlots(schedule,day,svc.duration,busy);if(!list.length)message='Нет свободного времени. Выберите другую дату.';}
+  sel.replaceChildren();
+  sel.add(new Option(list.length?'Выберите время':message,''));
+  list.forEach(i=>sel.add(new Option(slotText(i),String(i))));
+  if(list.some(i=>String(i)===old))sel.value=old;
+  sel.disabled=submitting||!list.length;
+  $('#b-submit').disabled=submitting||!sel.value||!list.length;
+  if(!submitting)setBookingMessage(message);
+ }
+ function openModal(){if(!ov.classList.contains('open'))lastFocus=document.activeElement;ov.classList.add('open');document.body.style.overflow='hidden';closeMenu()}
+ function closeModal(){if(submitting)return;ov.classList.remove('open');document.body.style.overflow='';stopBusy();if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+ function openBook(svc){
+  if(submitting)return;
+  $('#bookForm').classList.remove('hide');$('#done').classList.add('hide');
+  fillSvc();if(svc)$('#b-service').value=svc;
+  updateDateBounds();openModal();observeDay();setTimeout(function(){$('#b-name').focus()},60);
+ }
+ $$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
+ $('#b-date').addEventListener('change',observeDay);
+ $('#b-service').addEventListener('change',()=>{setBookingError('');renderTimes();});
+ $('#b-time').addEventListener('change',()=>{setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
+ $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
+ ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
+ addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))closeModal()});
+ function digits(s){return s.replace(/\D/g,'').length}
+ function check(input,ok){input.classList.toggle('bad',!ok);var l=input.closest('label');if(l)l.classList.toggle('has-err',!ok);return ok}
+ function showDone(title,text,isBooking=false){
+  $('#bookForm').classList.add('hide');$('#done').classList.remove('hide');
+  $('#d-title').textContent=title;$('#d-sum').textContent=text;
+  $('#d-copy').classList.toggle('hide',isBooking);
+  $('#d-warn').textContent=isBooking?'Заявка поступила в студию. Администратор свяжется с вами для подтверждения.':'Заказ сертификата пока не отправляется автоматически: скопируйте текст и передайте администратору студии.';
+  $('#d-copy').onclick=function(){copy(text,this)};
+  openModal();
+ }
+ $('#bookForm').addEventListener('submit',async function(e){
+  e.preventDefault();if(submitting)return;setBookingError('');
+  const a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),digits($('#b-phone').value)>=10),c=check($('#b-date'),!!$('#b-date').value);
+  const svc=selectedService(),day=parseDay($('#b-date').value), value=$('#b-time').value,slot=Number(value);
+  if(!(a&&b&&c&&svc&&value!==''&&availableSlots(schedule,day,svc.duration,busy).includes(slot))){setBookingError('Заполните данные и выберите доступное время.');return;}
+  submitting=true;$('#b-submit').disabled=true;$('#b-submit').textContent='Отправляем…';$('#b-time').disabled=true;
+  ['b-service','b-date','b-name','b-phone','b-note'].forEach(id=>$('#'+id).disabled=true);
+  setBookingMessage('Сохраняем заявку…');
+  try{
+   await createBooking({serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day,startSlot:slot,name:$('#b-name').value,phone:$('#b-phone').value,note:$('#b-note').value});
+   stopBusy();
+   showDone('Заявка отправлена','Услуга: '+svc.name+'\nДата и время: '+displayDate(day)+', '+slotText(slot),true);
+   ['b-name','b-phone','b-note'].forEach(id=>$('#'+id).value='');
+  }catch(err){
+   submitting=false;observeDay();
+   setBookingError(err.code==='permission-denied'?'Не удалось принять заявку. Возможно, время или расписание изменилось. Попробуйте ещё раз.':err.message||'Не удалось отправить заявку. Повторите попытку.');
+  }finally{
+   submitting=false;$('#b-submit').textContent='Отправить заявку';
+   ['b-service','b-date','b-name','b-phone','b-note'].forEach(id=>$('#'+id).disabled=false);
+   if(!$('#bookForm').classList.contains('hide'))renderTimes();
+  }
+ });
+ ['b-name','b-phone','b-date'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});
+ fillSvc();
+ setInterval(()=>{if(ov.classList.contains('open')&&!$('#bookForm').classList.contains('hide')&&!submitting)renderTimes();},30000);
 
 /* сертификат */
 var amt=5000;
@@ -450,23 +513,6 @@ $('#certForm').addEventListener('submit',function(e){
  ['c-from','c-phone'].forEach(function(i){$('#'+i).value=''});
 });
 })();
-</script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
-<script type="module">
-import { db } from './fb.js';
-import { collection, getDocs, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-const money = n => String(n).replace(/\B(?=(\d{3})+$)/g, ' ') + ' ₽';
-getDocs(query(collection(db, 'services'), orderBy('order')))
-  .then(snap => {
-    if (snap.empty) return; // пока в базе пусто, остаются примеры по умолчанию
-    const d = { massage: [], spa: [], care: [] };
-    snap.forEach(x => {
-      const s = x.data();
-      if (d[s.category]) d[s.category].push([s.name, (s.duration || 0) + ' мин', money(s.price), s.description || '', s.imageUrl || '']);
-    });
-    if (window.applyServices) window.applyServices(d);
-  })
-  .catch(() => { /* нет связи с базой: сайт покажет примеры */ });
 </script>
 </body>
 </html>
