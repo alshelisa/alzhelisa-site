@@ -40,8 +40,8 @@ header{position:relative;z-index:50;background:rgba(18,10,6,.96);border-bottom:1
 .bar{display:flex;align-items:center;justify-content:space-between;height:78px;gap:20px}
 .mark{display:flex;align-items:center}
 .mark svg{width:60px}
-nav ul{display:flex;gap:38px;list-style:none}
-nav a{font-family:var(--serif);font-size:19px;padding:6px 0;position:relative;opacity:.9;transition:.2s}
+nav ul{display:flex;align-items:center;gap:clamp(14px,1.65vw,24px);list-style:none}
+nav a{font-family:var(--serif);font-size:19px;white-space:nowrap;padding:6px 0;position:relative;opacity:.9;transition:.2s}
 nav a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:linear-gradient(90deg,transparent,var(--gold),transparent);transform:scaleX(0);transition:.3s}
 nav a:hover,nav a.on{color:var(--gold);opacity:1}
 nav a.on::after,nav a:hover::after{transform:scaleX(1)}
@@ -52,10 +52,10 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .burger[aria-expanded=true] span{background:transparent}
 .burger[aria-expanded=true] span::before{top:0;transform:rotate(45deg)}
 .burger[aria-expanded=true] span::after{top:0;transform:rotate(-45deg)}
-@media(max-width:940px){
+@media(max-width:1050px){
  nav{position:absolute;left:0;right:0;top:100%;background:rgba(18,10,6,.97);border-bottom:1px solid var(--line);padding:18px 24px 26px;display:none}
  nav.open{display:block}
- nav ul{flex-direction:column;gap:6px}
+ nav ul{flex-direction:column;align-items:stretch;gap:6px}
  nav a{display:block;padding:12px 0;font-size:22px}
  .burger{display:grid}
  .book-top{margin-left:auto;padding:9px 18px;font-size:16px}
@@ -72,7 +72,9 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
     <li><a href="#home" data-s="home" class="on">Главная</a></li>
     <li><a href="#services" data-s="services">Услуги</a></li>
     <li><a href="#about" data-s="about">О студии</a></li>
+    <li><a href="#gallery" data-s="gallery">Галерея</a></li>
     <li><a href="#certificates" data-s="certificates">Сертификаты</a></li>
+    <li><a href="#training" data-s="training">Обучение</a></li>
     <li><a href="#contacts" data-s="contacts">Контакты</a></li>
    </ul>
   </nav>
@@ -175,6 +177,14 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
  <p class="note" style="margin-top:28px">Тексты и цифры в разделе — пример оформления, замените их данными студии.</p>
 </section>
 
+<!-- ГАЛЕРЕЯ -->
+<section id="gallery" style="background:var(--bg2);border-top:1px solid rgba(232,181,104,.15)">
+ <div class="wrap">
+  <h2 class="sec-title gold">Галерея</h2>
+  <p class="sec-sub">Фотографии студии появятся здесь позже.</p>
+ </div>
+</section>
+
 <!-- СЕРТИФИКАТЫ -->
 <style>
 #certificates{background:linear-gradient(180deg,#140b06,#1d1109)}
@@ -226,6 +236,14 @@ label.has-err .err{display:block}
     <button class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
    </form>
   </div>
+ </div>
+</section>
+
+<!-- ОБУЧЕНИЕ -->
+<section id="training" style="background:var(--bg2);border-top:1px solid rgba(232,181,104,.15)">
+ <div class="wrap">
+  <h2 class="sec-title gold">Обучение</h2>
+  <p class="sec-sub">Информация об обучении будет опубликована позже.</p>
  </div>
 </section>
 
