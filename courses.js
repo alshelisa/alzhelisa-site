@@ -2,7 +2,7 @@ import {db} from './fb.js';
 import {validPhone} from './phone.js';
 import {collection,doc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {localNow} from './booking.js';
-import {courseType,WINDOW,totals} from './course-model.js';
+import {courseType,courseClosed,WINDOW,totals} from './course-model.js';
 export async function buyCourse(s,name,phone){
  name=name.trim();phone=phone.trim();if(name.length<2||name.length>100||!validPhone(phone))throw Error('Проверьте имя и полный номер телефона.');
  const ref=doc(collection(db,'courses'));
@@ -13,12 +13,25 @@ export async function buyCourse(s,name,phone){
   totals(c);tx.set(ref,c);return ref.id;
  });
 }
+export async function closeCourse(id,action){
+ if(!['complete','delete'].includes(action))throw Error('Неизвестное действие.');
+ const ref=doc(db,'courses',id);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(!snap.exists()||snap.data().deletedAt!=null)throw Error('Курс уже удалён.');
+  const c=snap.data(), n=totals(c);
+  if(n.planned)throw Error('Сначала завершите или отмените назначенные сеансы.');
+  if(action==='complete'&&(c.paidDay==null||c.closedAt!=null||!n.remaining))throw Error('Нет активного оплаченного курса для завершения.');
+  tx.update(ref,{[action==='complete'?'closedAt':'deletedAt']:serverTimestamp()});
+ });
+}
 export async function updateTerm(id,action,newDay,reason=''){
  const ref=doc(db,'courses',id),ev=doc(collection(ref,'history'));
  return runTransaction(db,async tx=>{
   const [cs,ss]=await Promise.all([tx.get(ref),tx.get(doc(db,'settings','schedule'))]);
   if(!cs.exists())throw Error('Курс не найден.');
-  const c=cs.data(),day=localNow(ss.data()?.utcOffsetMinutes??300).day;
+  const c=cs.data();if(courseClosed(c))throw Error('Курс закрыт.');
+  const day=localNow(ss.data()?.utcOffsetMinutes??300).day;
   if(action==='pay'){if(c.paidDay!=null)throw Error('Оплата уже подтверждена.');
    tx.update(ref,{paidDay:day,expiresDay:day+WINDOW,paidAt:serverTimestamp()});
    tx.set(ev,{action:'pay',at:serverTimestamp(),end:day+WINDOW});return;
