@@ -36,8 +36,7 @@ section{padding:96px 0;position:relative}
 
 <!-- ШАПКА -->
 <style>
-header{position:fixed;inset:0 0 auto 0;z-index:50;transition:.3s}
-header.scrolled{background:rgba(18,10,6,.88);backdrop-filter:blur(12px);border-bottom:1px solid rgba(232,181,104,.18)}
+header{position:relative;z-index:50;background:rgba(18,10,6,.96);border-bottom:1px solid rgba(232,181,104,.18)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:78px;gap:20px}
 .mark{display:flex;align-items:center}
 .mark svg{width:60px}
@@ -54,8 +53,8 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .burger[aria-expanded=true] span::before{top:0;transform:rotate(45deg)}
 .burger[aria-expanded=true] span::after{top:0;transform:rotate(-45deg)}
 @media(max-width:940px){
- nav{position:fixed;inset:78px 0 auto 0;background:rgba(18,10,6,.97);border-bottom:1px solid var(--line);padding:18px 24px 26px;transform:translateY(-130%);transition:.35s;z-index:-1}
- nav.open{transform:none}
+ nav{position:absolute;left:0;right:0;top:100%;background:rgba(18,10,6,.97);border-bottom:1px solid var(--line);padding:18px 24px 26px;display:none}
+ nav.open{display:block}
  nav ul{flex-direction:column;gap:6px}
  nav a{display:block;padding:12px 0;font-size:22px}
  .burger{display:grid}
@@ -89,23 +88,15 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 #home{padding:0;background:#0e0704;overflow:hidden}
 .poster{position:relative;width:min(1199px,100%);margin:0 auto;aspect-ratio:1199/1312;background-color:#0e0704}
 .poster{background:url(background.jpg) center/100% 100% no-repeat #0e0704}
-.hs{position:absolute;border-radius:14px;transition:box-shadow .25s,background .25s}
+.hs{position:absolute;border:0;padding:0;margin:0;background:transparent;cursor:pointer;border-radius:14px;transition:box-shadow .25s,background .25s}
 .hs.pill{border-radius:40px}.hs.box{border-radius:26px}
 .hs:hover{background:rgba(255,214,150,.10);box-shadow:0 0 0 1px rgba(255,214,150,.7),0 0 34px rgba(240,194,122,.45)}
 .hs:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-@media(max-width:940px){.hs.nav{display:none}#home{padding-top:78px}header{background:rgba(18,10,6,.96)!important;border-bottom:1px solid rgba(232,181,104,.18)}}
-@media(min-width:941px){header{transform:translateY(-110%)}header.show{transform:none}}
 </style>
 <section id="home">
  <h1 style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Alzhelisa Massage &amp; Spa — студия массажа и Spa только для женщин</h1>
  <div class="poster" role="img" aria-label="Студия массажа и Spa Alzhelisa: тёплый свет свечей, орхидеи и массажный стол">
-  <button class="hs nav" style="left:3.00%;top:1.07%;width:6.17%;height:4.27%" data-go="home" aria-label="На главную"></button>
-  <button class="hs nav" style="left:13.34%;top:1.98%;width:7.09%;height:2.74%" data-go="home" aria-label="Главная"></button>
-  <button class="hs nav" style="left:24.35%;top:1.98%;width:6.67%;height:2.74%" data-go="services" aria-label="Услуги"></button>
-  <button class="hs nav" style="left:34.86%;top:1.98%;width:8.34%;height:2.74%" data-go="about" aria-label="О студии"></button>
-  <button class="hs nav" style="left:47.21%;top:1.98%;width:12.18%;height:2.74%" data-go="certificates" aria-label="Сертификаты"></button>
-  <button class="hs nav" style="left:63.39%;top:1.98%;width:8.84%;height:2.74%" data-go="contacts" aria-label="Контакты"></button>
-  <button class="hs pill nav" style="left:77.56%;top:1.30%;width:19.60%;height:4.12%" data-book aria-label="Записаться"></button>
+  <button class="hs pill" style="left:77.56%;top:1.30%;width:19.60%;height:4.12%" data-book aria-label="Записаться"></button>
   <button class="hs pill" style="left:35.86%;top:49.85%;width:28.11%;height:5.18%" data-go="services" aria-label="Выбрать услугу"></button>
   <button class="hs box" style="left:8.34%;top:73.63%;width:15.68%;height:15.40%" data-tab="massage" aria-label="Массажные программы"></button>
   <button class="hs box" style="left:31.44%;top:73.63%;width:15.68%;height:15.40%" data-tab="spa" aria-label="Spa-ритуалы"></button>
@@ -350,7 +341,7 @@ $('#burger').addEventListener('click',function(){var o=$('#menu').classList.togg
 $$('nav a').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();go(a.dataset.s)})});
 $$('.mark').forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();go('home')})});
 $$('[data-go]').forEach(function(b){b.addEventListener('click',function(){go(b.dataset.go)})});
-function sc(){var h=$('#top-bar');h.classList.toggle('scrolled',scrollY>30);h.classList.toggle('show',scrollY>260)}addEventListener('scroll',sc,{passive:true});sc();
+
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){$$('nav a').forEach(function(a){a.classList.toggle('on',a.dataset.s===e.target.id)})}})},{rootMargin:'-45% 0px -50% 0px'});
 $$('section[id]').forEach(function(s){io.observe(s)});
 
