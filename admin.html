@@ -90,14 +90,14 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="outBtn" class="ghost" type="button">Выйти</button>
   </div>
   <nav class="admin-nav" aria-label="Разделы панели администратора">
-   <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="true">Услуги</button>
-   <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="false">Записи <span id="newCount" class="badge new hidden">0</span></button>
+   <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
+   <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="true">Записи <span id="newCount" class="badge new hidden">0</span></button>
    <button id="scheduleTab" type="button" aria-controls="schedulePanel" aria-pressed="false">Расписание</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
   </nav>
-  <section id="servicesPanel" aria-labelledby="servicesHeading">
+  <section id="servicesPanel" class="hidden" aria-labelledby="servicesHeading">
    <div class="top">
     <h2 id="servicesHeading" class="section-title">Услуги и цены</h2>
     <div class="btns">
@@ -108,8 +108,8 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div id="list"></div>
    <p class="msg">Изменения появляются на сайте после обновления страницы.</p>
   </section>
-  <section id="bookingsPanel" class="hidden" aria-labelledby="bookingsHeading">
-   <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2></div>
+  <section id="bookingsPanel" aria-labelledby="bookingsHeading">
+   <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2><button id="addBooking" type="button">+ Добавить запись</button></div>
    <div class="box"><div id="bookingCalendar"></div><div class="cal-legend">Золотая рамка — есть действующие записи. Число — количество записей.</div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
    <div class="booking-tools">
     <label>Поиск<input id="bookingSearch" type="search" placeholder="Имя или телефон"></label>
@@ -169,7 +169,7 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots } from './booking.js';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking } from './booking.js';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -208,7 +208,7 @@ onAuthStateChanged(auth, user => {
   $('adminView').classList.toggle('hidden', !user);
   stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();
   if (user) {
-    showSection('services');
+    showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
     startAdminData();startExtra();
   } else {
@@ -363,10 +363,10 @@ function startAdminData(){
     bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');renderBookings();refreshScheduleWarning();renderCalendars();
   },err=>{bookingReady=false;bookings=[];renderBookings();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
-    schedule=value;scheduleReady=true;
+    schedule=value;scheduleReady=true;manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
-  },err=>{scheduleReady=false;$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
+  },err=>{scheduleReady=false;manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 function renderBookings(){
   const count=bookings.filter(b=>b.status==='new').length;
@@ -630,13 +630,55 @@ function openMove(b){
   catch(e){moving=false;date.disabled=false;render();msg.textContent=e.message;msg.className='msg err';}};
  document.body.append(dialog);dialog.showModal();watch();
 }
+
+/* ---------- ручная запись ---------- */
+let manualDialog=null, manualStops=[], manualRefresh=null;
+function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
+$('addBooking').onclick=async()=>{
+ if(manualDialog)return;
+ const button=$('addBooking');button.disabled=true;
+ try{
+  const snap=await getDocs(collection(db,'services'));
+  if(!auth.currentUser)return;
+  const items=snap.docs.map(d=>({...d.data(),id:d.id})).filter(s=>Number.isInteger(s.duration)&&s.duration>0&&typeof s.price==='number'&&s.price>=0&&['massage','spa','care'].includes(s.category));
+  if(!items.length)throw Error('Нет доступных услуг.');
+  if(!scheduleReady||!schedule)throw Error('Сначала настройте расписание.');
+  const dialog=document.createElement('dialog');manualDialog=dialog;
+  dialog.style.cssText='box-sizing:border-box;width:min(460px,94vw);max-height:90dvh;overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--gold2);border-radius:18px;padding:18px';
+  dialog.innerHTML=`<form class="move-form"><h2 class="section-title">Добавить запись</h2><label>Услуга<select name="service" required></select></label><label>Дата<input name="date" type="date" required></label><label>Свободное время<select name="slot" required></select></label><label>Имя клиента<input name="client" required minlength="2" maxlength="100"></label><label>Телефон<input name="phone" type="tel" required></label><label>Комментарий<textarea name="note" maxlength="1000"></textarea></label><p class="msg" role="status"></p><div class="actions"><button type="button" class="ghost">Закрыть</button><button type="submit">Добавить</button></div></form>`;
+  const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('[type=button]');
+  service.add(new Option('Выберите услугу',''));items.forEach(s=>service.add(new Option(s.name+' · '+s.duration+' мин',s.id)));
+  date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
+  let occupied={},generation=0,failed=false,saving=false;
+  function render(){const old=slot.value,d=parseDay(date.value),svc=items.find(s=>s.id===service.value);slot.replaceChildren(new Option('Выберите время',''));submit.disabled=true;slot.disabled=true;
+   if(saving)return;
+   if(!scheduleReady||!schedule||failed){msg.textContent='Не удалось проверить расписание или занятость.';return;}
+   if(!svc){msg.textContent='Выберите услугу.';return;}
+   if(!occupied[d]||!occupied[d+1]){msg.textContent='Проверяем свободное время…';return;}
+   const slots=availableSlots(schedule,d,svc.duration,occupied);slots.forEach(n=>slot.add(new Option(slotText(n),String(n))));if(slots.some(n=>String(n)===old))slot.value=old;
+   slot.disabled=!slots.length;submit.disabled=!slot.value;msg.textContent=slots.length?'':'Нет свободного времени на эту дату.';
+  }
+  function watch(){manualStops.forEach(f=>f());manualStops=[];occupied={};failed=false;const g=++generation,d=parseDay(date.value);render();if(!Number.isInteger(d))return;for(const day of [d,d+1])manualStops.push(watchBusy(day,slots=>{if(g!==generation||manualDialog!==dialog)return;occupied[day]=slots;render()},()=>{if(g!==generation||manualDialog!==dialog)return;failed=true;render()}));}
+  manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{submit.disabled=saving||!slot.value;};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
+  form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value)return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
+   const svc=items.find(s=>s.id===service.value);if(!svc)return;
+   const input={serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
+   saving=true;Array.from(form.elements).forEach(el=>el.disabled=true);msg.textContent='Сохраняем запись…';
+   let id;try{id=await createBooking(input);}catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);render();msg.textContent=err.message;return;}
+   try{await changeBooking(id,'confirmed');closeManual();bookingMessage('Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
+   bookingDate=null;$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
+  };
+  document.body.append(dialog);dialog.showModal();watch();
+ }catch(err){closeManual();bookingMessage(err.message,true);}finally{button.disabled=false;}
+};
+
 /* ---------- контакты, о студии, сертификаты ---------- */
 let extraStops=[],certOrders=[],certReady=false,certBusy=new Set(),cmsReady={contacts:false,about:false},cmsDirty={contacts:false,about:false};
 let contactOriginalPhone='',contactPhoneEdited=false;
 attachPhoneMask($('contactPhone'));$('contactPhone').addEventListener('input',()=>{contactPhoneEdited=true;$('legacyPhoneHint').classList.add('hidden');});
 const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactMap',telegram:'contactTelegram',whatsapp:'contactWhatsapp',vk:'contactVk'};
 function stopExtra(){
- closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
+ closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
  $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
  draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
 }
