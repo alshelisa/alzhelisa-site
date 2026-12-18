@@ -290,6 +290,16 @@ label.has-err .err{display:block}
 .ok{width:62px;height:62px;border-radius:50%;margin:0 auto 14px;border:1px solid var(--gold);display:grid;place-items:center;color:var(--gold);font-size:28px;box-shadow:0 0 30px rgba(240,194,122,.3)}
 .hide{display:none!important}
 @media(max-width:480px){.row2{grid-template-columns:1fr}.modal{padding:30px 20px 24px}}
+
+.time-mobile{display:none}
+@media(max-width:700px),(pointer:coarse){
+ #b-time{display:none}
+ .time-mobile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:5px}
+ .time-mobile button{min-height:44px;border:1px solid var(--line);border-radius:10px;color:var(--text);background:rgba(255,226,170,.06);font:inherit;font-size:15px;padding:8px 3px}
+ .time-mobile button[aria-pressed="true"]{border-color:var(--gold);background:#684218;color:#fff2da}
+ .time-mobile button:disabled{opacity:.5}
+ .time-mobile .time-empty{grid-column:1/-1;color:var(--muted)}
+}
 </style>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="m-title">
  <div class="modal">
@@ -301,7 +311,7 @@ label.has-err .err{display:block}
     <label>Услуга<select id="b-service" required><option value="">Загружаем услуги…</option></select></label>
     <div class="row2">
      <label>Дата<select id="b-date"><option value="">Выберите услугу</option></select><span class="err">Выберите дату</span></label>
-     <label>Время<select id="b-time" required disabled><option value="">Выберите дату и услугу</option></select></label>
+     <div><label for="b-time">Время</label><select id="b-time" aria-label="Время" required disabled><option value="">Выберите дату и услугу</option></select><div id="time-mobile" class="time-mobile" role="group" aria-label="Доступное время"></div></div>
     </div>
     <label>Ваше имя<input id="b-name" maxlength="100" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
     <label>Телефон<input id="b-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel"><span class="err">Введите телефон полностью: +7-917-753-43-91</span></label>
@@ -442,8 +452,20 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
   list.forEach(i=>sel.add(new Option(slotText(i),String(i))));
   if(list.some(i=>String(i)===old))sel.value=old;
   sel.disabled=submitting||!list.length;
+  syncMobileTimes();
   $('#b-submit').disabled=submitting||!sel.value||!list.length;
   if(!submitting)setBookingMessage(message);
+ }
+ function syncMobileTimes(){
+  const sel=$('#b-time'), grid=$('#time-mobile');
+  const options=[...sel.options].filter(o=>o.value!=='');
+  const key=JSON.stringify([options.map(o=>[o.value,o.textContent]),sel.disabled,sel.options[0]?.textContent]);
+  if(grid.dataset.key!==key){
+   grid.dataset.key=key;grid.replaceChildren();
+   if(!options.length){const msg=document.createElement('span');msg.className='time-empty';msg.textContent=sel.options[0]?.textContent||'Выберите дату';grid.append(msg);}
+   for(const o of options){const btn=document.createElement('button');btn.type='button';btn.textContent=o.textContent;btn.dataset.slot=o.value;btn.disabled=sel.disabled;btn.addEventListener('click',()=>{if(sel.disabled||![...sel.options].some(x=>x.value===btn.dataset.slot))return;sel.value=btn.dataset.slot;sel.dispatchEvent(new Event('change',{bubbles:true}));});grid.append(btn);}
+  }
+  grid.querySelectorAll('button').forEach(btn=>{btn.setAttribute('aria-pressed',String(btn.dataset.slot===sel.value));btn.disabled=sel.disabled;});
  }
  function openModal(){if(!ov.classList.contains('open'))lastFocus=document.activeElement;ov.classList.add('open');document.body.style.overflow='hidden';closeMenu()}
  function closeModal(){if(submitting)return;ov.classList.remove('open');document.body.style.overflow='';stopBusy();if(lastFocus&&lastFocus.focus)lastFocus.focus()}
@@ -456,7 +478,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  $$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
  $('#b-date').addEventListener('change',observeDay);
  $('#b-service').addEventListener('change',()=>{setBookingError('');updateDateBounds();observeDay();});
- $('#b-time').addEventListener('change',()=>{setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
+ $('#b-time').addEventListener('change',()=>{syncMobileTimes();setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
  $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
  ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
  addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))closeModal()});
@@ -475,7 +497,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
   const a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),validPhone($('#b-phone').value)),c=check($('#b-date'),!!$('#b-date').value);
   const svc=selectedService(),day=parseDay($('#b-date').value), value=$('#b-time').value,slot=Number(value);
   if(!(a&&b&&c&&svc&&value!==''&&availableSlots(schedule,day,svc.duration,busy).includes(slot))){setBookingError('Заполните данные и выберите доступное время.');return;}
-  submitting=true;$('#b-submit').disabled=true;$('#b-submit').textContent='Отправляем…';$('#b-time').disabled=true;
+  submitting=true;$('#b-submit').disabled=true;$('#b-submit').textContent='Отправляем…';$('#b-time').disabled=true;syncMobileTimes();
   ['b-service','b-date','b-name','b-phone','b-note'].forEach(id=>$('#'+id).disabled=true);
   setBookingMessage('Сохраняем заявку…');
   try{
