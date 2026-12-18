@@ -63,10 +63,9 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </div>
 
 <script type="module">
-import { db, auth, storage } from './fb.js';
+import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, query, orderBy, writeBatch } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { ref, uploadBytes, getDownloadURL } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -138,8 +137,8 @@ function card(s) {
    <div class="row">
     <div>
      <div class="thumb"></div>
-     <label style="margin-top:10px">Фото
-      <input type="file" accept="image/*" class="f-file">
+     <label style="margin-top:10px">Имя файла фото (из папки images)
+      <input class="f-img" value="${esc((s.imageUrl||'').replace(/^images\//,''))}" placeholder="massage-1.jpg">
      </label>
     </div>
     <div class="grid">
@@ -172,9 +171,9 @@ function card(s) {
   const thumb = el.querySelector('.thumb');
   if (s.imageUrl) thumb.style.backgroundImage = `url("${s.imageUrl}")`;
 
-  el.querySelector('.f-file').addEventListener('change', e => {
-    const f = e.target.files[0];
-    if (f) thumb.style.backgroundImage = `url("${URL.createObjectURL(f)}")`;
+  el.querySelector('.f-img').addEventListener('input', e => {
+    const v = e.target.value.trim().replace(/^images\//, '');
+    thumb.style.backgroundImage = v ? `url("images/${v}")` : '';
   });
   el.querySelector('.f-save').addEventListener('click', () => save(el, s));
   el.querySelector('.f-del').addEventListener('click', () => remove(el, s));
@@ -198,15 +197,9 @@ async function save(el, s) {
   setMsg(el, 'Сохраняю…');
   try {
     const id = s.id || doc(collection(db, 'services')).id;
-    let imageUrl = s.imageUrl || '';
-    const file = el.querySelector('.f-file').files[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) throw new Error('нужен файл изображения');
-      if (file.size > 5 * 1024 * 1024) throw new Error('фото больше 5 МБ, сожмите его');
-      const r = ref(storage, `services/${id}/${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`);
-      await uploadBytes(r, file, { contentType: file.type });
-      imageUrl = await getDownloadURL(r);
-    }
+    const raw = el.querySelector('.f-img').value.trim().replace(/^images\//, '');
+    if (raw && !/^[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(raw)) throw new Error('имя файла: латиница, цифры, точка и дефис, например massage-1.jpg');
+    const imageUrl = raw ? 'images/' + raw : '';
     const data = {
       category: el.querySelector('.f-cat').value,
       name,
@@ -218,7 +211,6 @@ async function save(el, s) {
     };
     await setDoc(doc(db, 'services', id), data);
     Object.assign(s, data, { id });
-    el.querySelector('.f-file').value = '';
     setMsg(el, 'Сохранено ✓');
   } catch (err) {
     setMsg(el, 'Ошибка: ' + (err.message || err), true);
