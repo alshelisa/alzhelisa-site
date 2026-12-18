@@ -50,6 +50,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 @media(max-width:600px){.booking-tools{grid-template-columns:1fr}.break-row{grid-template-columns:1fr 1fr}.break-row button{grid-column:1/-1;justify-self:end}}
 .login{max-width:380px;margin:12vh auto 0}
 @media(max-width:700px){.grid,.row{grid-template-columns:1fr}}
+ 
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.cal-head button{padding:8px 15px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.cal-grid .dow{text-align:center;font-size:12px;color:var(--muted)}
+.cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px}.cal-grid button.work{background:#253521;border-color:#658b62}.cal-grid button.off{background:#322019;color:#be998a}.cal-grid button.has-bookings{border-color:var(--gold);background:#48341d}.cal-grid button small{font-size:10px;color:var(--gold)}.cal-grid button:disabled{cursor:default;opacity:.4}.cal-legend{font-size:12px;color:var(--muted);margin:10px 0}.move-form{display:grid;gap:10px;margin:8px 0}.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
+@media(max-width:480px){.cal-grid{gap:3px}.cal-grid button{font-size:12px}.cal-grid button small{font-size:9px}.box{padding:14px}.cal-head button{padding:6px 10px}}
 </style>
 </head>
 <body>
@@ -75,6 +79,9 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="true">Услуги</button>
    <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="false">Записи <span id="newCount" class="badge new hidden">0</span></button>
    <button id="scheduleTab" type="button" aria-controls="schedulePanel" aria-pressed="false">Расписание</button>
+   <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
+   <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
+   <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
   </nav>
   <section id="servicesPanel" aria-labelledby="servicesHeading">
    <div class="top">
@@ -89,6 +96,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
   </section>
   <section id="bookingsPanel" class="hidden" aria-labelledby="bookingsHeading">
    <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2></div>
+   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend">Золотая рамка — есть действующие записи. Число — количество записей.</div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
    <div class="booking-tools">
     <label>Поиск<input id="bookingSearch" type="search" placeholder="Имя или телефон"></label>
     <label>Статус<select id="bookingFilter"><option value="all">Все записи</option><option value="new">Новые</option><option value="confirmed">Подтверждённые</option><option value="completed">Выполненные</option><option value="cancelled">Отменённые</option></select></label>
@@ -102,14 +110,36 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <div class="box">
      <label>Часовой пояс студии (смещение UTC, в часах)<input id="scheduleOffset" type="number" min="-12" max="14" step="0.25" required></label>
      <label class="check-line" style="margin-top:16px"><input id="scheduleStrict" type="checkbox">Процедура и отдых должны уложиться до закрытия</label>
+     <label class="check-line" style="margin-top:16px"><input id="individualMode" type="checkbox">Индивидуальный график (дни без настройки — выходные)</label>
+     <p class="msg">Пока режим выключен, действует сохранённый недельный график с индивидуальными исключениями. Настройте рабочие даты перед включением.</p>
      <p class="msg">Шаг записи — 30 минут. Отдых — 15 минут; занятость округляется вверх до получаса.</p>
     </div>
+    <div class="box"><div id="scheduleCalendar"></div><div class="cal-legend">Зелёный — рабочий день, коричневый — выходной. Число — действующие записи.</div></div>
     <div id="scheduleDays"></div>
     <p id="scheduleWarning" class="schedule-warning msg" role="status"></p>
     <p id="scheduleMsg" class="msg" role="status"></p>
     <div class="actions"><button id="saveSchedule" type="submit">Сохранить расписание</button></div>
    </form>
   </section>
+  <section id="contactsPanel" class="hidden"><h2 class="section-title">Контакты</h2><form id="contactsForm" class="box editor-form">
+   <label>Телефон<input id="contactPhone" maxlength="80" placeholder="+7…"></label>
+   <label>Адрес<textarea id="contactAddress" maxlength="300" rows="2"></textarea></label>
+   <label>Ссылка на карту<input id="contactMap" type="url" maxlength="500" placeholder="https://…"></label>
+   <label>Telegram<input id="contactTelegram" type="url" maxlength="500" placeholder="https://t.me/…"></label>
+   <label>WhatsApp<input id="contactWhatsapp" type="url" maxlength="500" placeholder="https://wa.me/…"></label>
+   <label>ВКонтакте<input id="contactVk" type="url" maxlength="500" placeholder="https://vk.com/…"></label>
+   <p id="contactsMsg" class="msg" role="status"></p><button type="submit">Сохранить контакты</button>
+  </form></section>
+  <section id="certificatesPanel" class="hidden"><h2 class="section-title">Заказы сертификатов</h2>
+   <div class="booking-tools"><label>Поиск<input id="certSearch" type="search" placeholder="Имя или телефон"></label><label>Статус<select id="certFilter"><option value="all">Все</option><option value="new">Новые</option><option value="confirmed">Подтверждённые</option><option value="completed">Выполненные</option><option value="cancelled">Отменённые</option></select></label></div>
+   <p id="certMsg" class="msg" role="status"></p><div id="certList"></div>
+  </section>
+  <section id="aboutPanel" class="hidden"><h2 class="section-title">О студии</h2><form id="aboutForm" class="box editor-form">
+   <label>Заголовок<input id="aboutTitle" required maxlength="100"></label><label>Описание<textarea id="aboutDescription" rows="5" maxlength="2500"></textarea></label>
+   <label>Преимущества (каждое с новой строки)<textarea id="aboutBenefits" rows="5" maxlength="2000"></textarea></label>
+   <div id="aboutFacts" class="grid"></div><div class="box preview" id="aboutPreview"></div>
+   <p id="aboutMsg" class="msg" role="status"></p><button type="submit">Сохранить описание</button>
+  </form></section>
  </div>
 
 </div>
@@ -117,10 +147,11 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 <script type="module">
 import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule } from './booking.js';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots } from './booking.js';
 
+import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS = { massage: 'Массаж', spa: 'Spa-ритуалы', care: 'Косметология' };
@@ -130,12 +161,12 @@ let services = [];
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
 function showSection(section) {
-  for(const key of ['services','bookings','schedule']){
+  for(const key of ['services','bookings','schedule','contacts','certificates','about']){
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
 }
-for(const key of ['services','bookings','schedule'])$(key+'Tab').addEventListener('click',()=>showSection(key));
+for(const key of ['services','bookings','schedule','contacts','certificates','about'])$(key+'Tab').addEventListener('click',()=>showSection(key));
 
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
@@ -154,11 +185,11 @@ $('outBtn').addEventListener('click', () => signOut(auth));
 onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
-  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;
+  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();
   if (user) {
     showSection('services');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    startAdminData();
+    startAdminData();startExtra();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
@@ -308,19 +339,19 @@ function startAdminData(){
   bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),snap=>{
-    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');renderBookings();refreshScheduleWarning();
+    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');renderBookings();refreshScheduleWarning();renderCalendars();
   },err=>{bookingReady=false;bookings=[];renderBookings();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
-    $('saveSchedule').disabled=false;refreshScheduleWarning();
+    $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
   },err=>{scheduleReady=false;$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 function renderBookings(){
   const count=bookings.filter(b=>b.status==='new').length;
   $('newCount').textContent=count;$('newCount').classList.toggle('hidden',!count);
   const q=$('bookingSearch').value.trim().toLocaleLowerCase('ru'), digits=q.replace(/\D/g,''), filter=$('bookingFilter').value;
-  const rows=bookings.filter(b=>(filter==='all'||b.status===filter)&&(!q||String(b.name||'').toLocaleLowerCase('ru').includes(q)||(digits&&String(b.phone||'').replace(/\D/g,'').includes(digits))))
+  const rows=bookings.filter(b=>(bookingDate===null||b.day===bookingDate)&&(filter==='all'||b.status===filter)&&(!q||String(b.name||'').toLocaleLowerCase('ru').includes(q)||(digits&&String(b.phone||'').replace(/\D/g,'').includes(digits))))
    .sort((a,b)=>(b.status==='new')-(a.status==='new')||((b.createdAt?.seconds||0)-(a.createdAt?.seconds||0))||b.day-a.day||b.startSlot-a.startSlot);
   $('bookingList').replaceChildren();
   if(!bookingReady)return;
@@ -350,6 +381,12 @@ function renderBookings(){
     };
     if(b.status==='new')add('confirmed','Подтвердить');
     if(['new','confirmed'].includes(b.status)){add('completed','Отметить выполненной');add('cancelled','Отменить','danger');}
+    if(b.status==='cancelled'){
+      const restore=document.createElement('button');restore.type='button';restore.textContent='Восстановить';restore.disabled=busyActions.has(b.id);
+      restore.onclick=async()=>{if(!confirm('Восстановить запись на исходное время?'))return;busyActions.add(b.id);renderBookings();
+       try{await moveBooking(b.id,b.day,b.startSlot,true);bookingMessage('Запись восстановлена ✓');}catch(e){bookingMessage(e.message,true);}finally{busyActions.delete(b.id);renderBookings();}};actions.append(restore);
+    }
+    if(['new','confirmed'].includes(b.status)){const move=document.createElement('button');move.type='button';move.className='ghost';move.textContent='Перенести';move.onclick=()=>openMove(b);actions.append(move);}
     add('delete','Удалить','danger');$('bookingList').append(el);
   });
 }
@@ -357,37 +394,79 @@ $('bookingSearch').addEventListener('input',renderBookings);
 $('bookingFilter').addEventListener('change',renderBookings);
 
 /* ---------- расписание ---------- */
-function renderSchedule(value){
-  $('scheduleOffset').value=value.utcOffsetMinutes/60;$('scheduleStrict').checked=value.requireRestBeforeClose;
-  $('scheduleDays').replaceChildren();
-  [1,2,3,4,5,6,0].forEach(i=>{
-    const d=value.days[i], el=document.createElement('div');el.className='box day-card';el.dataset.day=i;
-    el.innerHTML=`<div class="booking-head"><h3>${WEEKDAYS_FULL[i]}</h3><label class="check-line"><input class="day-enabled" type="checkbox" ${d.enabled?'checked':''}>Рабочий день</label></div>
-     <div class="day-fields"><div class="grid"><label>Начало<input class="day-start" type="time" value="${timeText(d.start)}" required></label><label>Конец<input class="day-end" type="time" value="${timeText(d.end)}" required></label></div>
-     <p class="msg" style="margin:14px 0 4px">Перерывы</p><div class="breaks"></div><button class="ghost add-break" type="button">+ Добавить перерыв</button></div>`;
-    d.breaks.forEach(b=>appendBreak(el,b));
-    const refresh=()=>{const enabled=el.querySelector('.day-enabled').checked;el.querySelector('.day-fields').classList.toggle('hidden',!enabled);el.querySelectorAll('.day-fields input,.day-fields button').forEach(x=>x.disabled=!enabled);};
-    el.querySelector('.day-enabled').addEventListener('change',refresh);refresh();
-    el.querySelector('.add-break').addEventListener('click',()=>{appendBreak(el,{start:780,end:810});scheduleDirty=true;});
-    $('scheduleDays').append(el);
-  });scheduleDirty=false;
+let bookingDate=null, bookingMonth=null, scheduleMonth=null, editingDay=null, draft=null;
+function today(){return localNow(schedule?.utcOffsetMinutes??300).day;}
+function monthOf(day){return dateText(day).slice(0,7);}
+function calendar(id,month,selected,choose,shift,isSchedule){
+ const host=$(id);host.replaceChildren();const first=parseDay(month+'-01'),dt=new Date(first*86400000),total=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate();
+ const head=document.createElement('div');head.className='cal-head';
+ const prev=document.createElement('button'),next=document.createElement('button'),title=document.createElement('strong');
+ prev.type=next.type='button';prev.textContent='‹';next.textContent='›';prev.setAttribute('aria-label','Предыдущий месяц');next.setAttribute('aria-label','Следующий месяц');
+ title.textContent=dt.toLocaleDateString('ru-RU',{month:'long',year:'numeric',timeZone:'UTC'});
+ const go=n=>shift(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1)).toISOString().slice(0,7));
+ prev.onclick=()=>go(-1);next.onclick=()=>go(1);head.append(prev,title,next);host.append(head);
+ const grid=document.createElement('div');grid.className='cal-grid';
+ for(const d of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const v=document.createElement('div');v.className='dow';v.textContent=d;grid.append(v);}
+ for(let j=0;j<(weekday(first)+6)%7;j++)grid.append(document.createElement('div'));
+ for(let i=0;i<total;i++){
+  const day=first+i,btn=document.createElement('button'),count=bookings.filter(b=>b.day===day&&b.status!=='cancelled').length;
+  btn.type='button';btn.textContent=i+1;
+  if(isSchedule){const d=daySchedule(draft||schedule||defaultSchedule(),day);btn.classList.add(d?.enabled?'work':'off');btn.disabled=!scheduleReady||day<today()||day>today()+365;}
+  if(count){if(!isSchedule)btn.classList.add('has-bookings');const small=document.createElement('small');small.textContent=count+' зап.';btn.append(small);}
+  if(day===selected)btn.classList.add('selected');if(day===today())btn.classList.add('today');
+  btn.setAttribute('aria-label',displayDate(day)+', записей: '+count);btn.onclick=()=>choose(day);grid.append(btn);
+ }host.append(grid);
 }
+function renderCalendars(){
+ bookingMonth ||= monthOf(today());scheduleMonth ||= monthOf(today());
+ calendar('bookingCalendar',bookingMonth,bookingDate,d=>{bookingDate=d;renderCalendars();renderBookings();},m=>{bookingMonth=m;renderCalendars()},false);
+ $('bookingDateLabel').textContent=bookingDate===null?'Показаны все даты':'Записи на '+displayDate(bookingDate);
+ calendar('scheduleCalendar',scheduleMonth,editingDay,d=>{try{captureDay();editingDay=d;renderDayEditor();renderCalendars();}catch(e){$('scheduleMsg').textContent=e.message}},m=>{scheduleMonth=m;renderCalendars()},true);
+}
+$('allDates').onclick=()=>{bookingDate=null;renderCalendars();renderBookings();};
+function renderSchedule(value){
+ draft=structuredClone(value);draft.overrides||={};draft.mode||='weekly';
+ $('scheduleOffset').value=value.utcOffsetMinutes/60;$('scheduleStrict').checked=value.requireRestBeforeClose;$('individualMode').checked=draft.mode==='individual';
+ editingDay=null;$('scheduleDays').textContent='Выберите день в календаре для настройки.';scheduleDirty=false;renderCalendars();
+}
+function renderDayEditor(){
+ $('scheduleDays').replaceChildren();if(editingDay===null)return;
+ const d=daySchedule(draft,editingDay)||{enabled:false,start:600,end:1260,breaks:[]},el=document.createElement('div');el.className='box day-card';
+ el.innerHTML=`<div class="booking-head"><h3>${displayDate(editingDay)}</h3><label class="check-line"><input class="day-enabled" type="checkbox" ${d.enabled?'checked':''}>Рабочий день</label></div>
+ <div class="day-fields"><div class="grid"><label>Начало<input class="day-start" type="time" value="${timeText(d.start)}"></label><label>Конец<input class="day-end" type="time" value="${timeText(d.end)}"></label></div><p class="msg">Перерывы</p><div class="breaks"></div><button class="ghost add-break" type="button">+ Добавить перерыв</button></div>
+ <div class="actions"><button class="apply-day" type="button">Применить к дате</button><button class="ghost reset-day" type="button">Убрать настройку даты</button></div>`;
+ d.breaks.forEach(b=>appendBreak(el,b));
+ const refresh=()=>el.querySelector('.day-fields').classList.toggle('hidden',!el.querySelector('.day-enabled').checked);
+ el.querySelector('.day-enabled').onchange=refresh;refresh();
+ el.querySelector('.add-break').onclick=()=>{appendBreak(el,{start:780,end:810});scheduleDirty=true;dayEdited=true;};
+ el.querySelector('.apply-day').onclick=()=>{try{dayEdited=true;captureDay();scheduleDirty=true;renderCalendars();$('scheduleMsg').textContent='Дата настроена. Нажмите «Сохранить расписание», чтобы применить изменения.';}catch(e){$('scheduleMsg').textContent=e.message;}};
+ el.querySelector('.reset-day').onclick=()=>{delete draft.overrides[String(editingDay)];scheduleDirty=true;dayEdited=false;renderDayEditor();renderCalendars();};
+ el.oninput=()=>{dayEdited=true;scheduleDirty=true;};
+ $('scheduleDays').append(el);dayEdited=false;
+}
+let dayEdited=false;
 function appendBreak(el,b){
-  const row=document.createElement('div');row.className='break-row';
-  row.innerHTML=`<label>С<input class="break-start" type="time" value="${timeText(b.start)}" required></label><label>До<input class="break-end" type="time" value="${timeText(b.end)}" required></label><button class="danger" type="button">Удалить перерыв</button>`;
-  row.querySelector('button').addEventListener('click',()=>{row.remove();scheduleDirty=true;});el.querySelector('.breaks').append(row);
+ const row=document.createElement('div');row.className='break-row';
+ row.innerHTML=`<label>С<input class="break-start" type="time" value="${timeText(b.start)}"></label><label>До<input class="break-end" type="time" value="${timeText(b.end)}"></label><button class="danger" type="button">Удалить</button>`;
+ row.querySelector('button').onclick=()=>{row.remove();dayEdited=true;scheduleDirty=true;};el.querySelector('.breaks').append(row);
+}
+function captureDay(){
+ if(editingDay===null||!dayEdited)return;
+ const el=$('scheduleDays').querySelector('.day-card');if(!el)return;
+ const enabled=el.querySelector('.day-enabled').checked;
+ const start=enabled?timeNumber(el.querySelector('.day-start').value):600,end=enabled?timeNumber(el.querySelector('.day-end').value):1260;
+ const breaks=enabled?[...el.querySelectorAll('.break-row')].map(r=>({start:timeNumber(r.querySelector('.break-start').value),end:timeNumber(r.querySelector('.break-end').value)})):[];
+ const raw={enabled,start,end,breaks};
+ const next={...draft,overrides:{...draft.overrides,[String(editingDay)]:raw}};
+ draft=compileSchedule(next);dayEdited=false;
 }
 $('scheduleForm').addEventListener('input',()=>{scheduleDirty=true;});
+$('individualMode').onchange=()=>{try{captureDay();draft.mode=$('individualMode').checked?'individual':'weekly';renderDayEditor();renderCalendars()}catch(e){$('individualMode').checked=draft.mode==='individual';$('scheduleMsg').textContent=e.message}};
 function readSchedule(){
-  const days=Array(7);
-  $('scheduleDays').querySelectorAll('.day-card').forEach(el=>{
-    const enabled=el.querySelector('.day-enabled').checked;
-    let start=timeNumber(el.querySelector('.day-start').value),end=timeNumber(el.querySelector('.day-end').value);
-    let breaks=[...el.querySelectorAll('.break-row')].map(r=>({start:timeNumber(r.querySelector('.break-start').value),end:timeNumber(r.querySelector('.break-end').value)}));
-    if(!enabled){const old=schedule?.days?.[Number(el.dataset.day)]||defaultSchedule().days[Number(el.dataset.day)];if(!Number.isInteger(start)||!Number.isInteger(end)||start>=end){start=old.start;end=old.end;}breaks=breaks.filter(b=>Number.isInteger(b.start)&&Number.isInteger(b.end)&&b.start<b.end&&b.start>=start&&b.end<=end).sort((a,b)=>a.start-b.start).filter((b,i,a)=>!i||b.start>=a[i-1].end);}
-    days[Number(el.dataset.day)]={enabled,start,end,breaks};
-  });
-  return compileSchedule({utcOffsetMinutes:Number($('scheduleOffset').value)*60,requireRestBeforeClose:$('scheduleStrict').checked,days});
+ captureDay();
+ // Keep the historical schedule itself; trim only old date overrides, not bookings.
+ const overrides=Object.fromEntries(Object.entries(draft.overrides).filter(([d])=>Number(d)>=today()-30));
+ return compileSchedule({...draft,overrides,utcOffsetMinutes:Number($('scheduleOffset').value)*60,requireRestBeforeClose:$('scheduleStrict').checked,mode:$('individualMode').checked?'individual':'weekly'});
 }
 function conflicts(candidate,rows){
   const now=localNow(candidate.utcOffsetMinutes);
@@ -404,6 +483,7 @@ $('scheduleForm').addEventListener('submit',async e=>{
   const msg=$('scheduleMsg'),btn=$('saveSchedule');msg.className='msg';
   try{
     const candidate=readSchedule();
+    if(candidate.mode==='individual'&&!Object.entries(candidate.overrides).some(([d,v])=>Number(d)>=today()&&v.enabled)&&!confirm('Не настроено ни одного будущего рабочего дня. Онлайн-запись будет закрыта. Сохранить?'))return;
     scheduleSaving=true;btn.disabled=true;msg.textContent='Проверяю существующие записи…';
     const snap=await getDocs(collection(db,'bookings')),rows=snap.docs.map(d=>({...d.data(),id:d.id}));
     const affected=conflicts(candidate,rows);
@@ -414,6 +494,85 @@ $('scheduleForm').addEventListener('submit',async e=>{
   }catch(err){msg.textContent='Не удалось сохранить: '+err.message;msg.className='msg err';}
   finally{scheduleSaving=false;btn.disabled=!scheduleReady;}
 });
+/* ---------- перенос ---------- */
+let moveDialog=null,moveWatch=[];
+function closeMove(){moveWatch.forEach(f=>f());moveWatch=[];if(moveDialog){moveDialog.close();moveDialog.remove();moveDialog=null;}}
+function openMove(b){
+ closeMove();const dialog=document.createElement('dialog');moveDialog=dialog;
+ dialog.style.cssText='width:min(460px,94vw);background:var(--card);color:var(--text);border:1px solid var(--gold2);border-radius:18px;padding:22px';
+ dialog.innerHTML='<form class="move-form"><h2 class="section-title">Перенос записи</h2><p class="msg"></p><label>Новая дата<input type="date" required></label><label>Свободное время<select required></select></label><p role="status" class="msg move-status"></p><div class="actions"><button type="button" class="ghost">Закрыть</button><button type="submit">Перенести</button></div></form>';
+ const date=dialog.querySelector('input'),sel=dialog.querySelector('select'),msg=dialog.querySelector('.move-status'),submit=dialog.querySelector('[type=submit]');
+ dialog.querySelector('p').textContent=b.name+' · '+b.serviceName+' · '+b.duration+' мин';
+ date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),b.day));let occupied={},generation=0,failed=false,moving=false;
+ function render(){const day=parseDay(date.value);const old=sel.value;sel.replaceChildren(new Option('Выберите время',''));
+  if(!schedule||failed){msg.textContent='Не удалось проверить занятость.';submit.disabled=true;return;}
+  if(!occupied[day]||!occupied[day+1]){msg.textContent='Проверяем свободное время…';submit.disabled=true;return;}
+  const slots=availableSlots(schedule,day,b.duration,occupied);
+  slots.forEach(n=>sel.add(new Option(slotText(n),String(n))));if(slots.some(n=>String(n)===old))sel.value=old;
+  msg.textContent=slots.length?'':'Нет свободного времени на эту дату.';submit.disabled=moving||!sel.value;sel.disabled=moving||!slots.length;
+ }
+ function watch(){moveWatch.forEach(f=>f());moveWatch=[];occupied={};failed=false;const g=++generation,day=parseDay(date.value);render();if(!Number.isInteger(day))return;
+  for(const d of [day,day+1])moveWatch.push(watchBusy(d,slots=>{if(g!==generation)return;occupied[d]=slots.map(x=>x===b.id?'':x);render()},()=>{if(g!==generation)return;failed=true;render()}));
+ }
+ date.onchange=watch;sel.onchange=()=>{submit.disabled=moving||!sel.value;};
+ dialog.querySelector('[type=button]').onclick=()=>{if(!moving)closeMove()};dialog.oncancel=e=>{e.preventDefault();if(!moving)closeMove()};
+ dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();if(!sel.value||moving)return;moving=true;date.disabled=sel.disabled=submit.disabled=true;
+  try{await moveBooking(b.id,parseDay(date.value),Number(sel.value));closeMove();bookingMessage('Запись перенесена ✓');}
+  catch(e){moving=false;date.disabled=false;render();msg.textContent=e.message;msg.className='msg err';}};
+ document.body.append(dialog);dialog.showModal();watch();
+}
+/* ---------- контакты, о студии, сертификаты ---------- */
+let extraStops=[],certOrders=[],certReady=false,certBusy=new Set(),cmsReady={contacts:false,about:false},cmsDirty={contacts:false,about:false};
+const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactMap',telegram:'contactTelegram',whatsapp:'contactWhatsapp',vk:'contactVk'};
+function stopExtra(){
+ closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
+ $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
+ draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;
+}
+for(let i=0;i<4;i++)$('aboutFacts').insertAdjacentHTML('beforeend',`<div><label>Карточка ${i+1} — текст<input id="factTitle${i}" maxlength="80"></label><label>Подпись<input id="factCaption${i}" maxlength="100"></label></div>`);
+function readAbout(){return {title:$('aboutTitle').value.trim(),description:$('aboutDescription').value.trim(),benefits:$('aboutBenefits').value.split('\n').map(t=>t.trim()).filter(Boolean),facts:Array.from({length:4},(_,i)=>({title:$('factTitle'+i).value.trim(),caption:$('factCaption'+i).value.trim()}))};}
+function previewAbout(){const a=readAbout();const el=$('aboutPreview');el.replaceChildren();const title=document.createElement('h3');title.textContent=a.title;el.append(title);const desc=document.createElement('p');desc.textContent=a.description;el.append(desc);const ul=document.createElement('ul');a.benefits.forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li)});el.append(ul);const facts=document.createElement('div');facts.className='grid';a.facts.forEach(f=>{const div=document.createElement('div');div.className='box';const h=document.createElement('strong');h.textContent=f.title;const p=document.createElement('p');p.textContent=f.caption;div.append(h,p);facts.append(div)});el.append(facts);}
+function startExtra(){
+ for(const key of ['contacts','about']){
+  $(key+'Msg').textContent='Загрузка…';$(key+'Form').querySelector('[type=submit]').disabled=true;
+  extraStops.push(onSnapshot(doc(db,'settings',key),snap=>{
+   cmsReady[key]=true;$(key+'Form').querySelector('[type=submit]').disabled=false;
+   if(cmsDirty[key])return;
+   const v=snap.exists()?snap.data():key==='contacts'?DEFAULT_CONTACTS:DEFAULT_ABOUT;
+   if(key==='contacts')Object.entries(contactFields).forEach(([k,id])=>$(id).value=v[k]||'');
+   else {$('aboutTitle').value=v.title||'';$('aboutDescription').value=v.description||'';$('aboutBenefits').value=(v.benefits||[]).join('\n');for(let i=0;i<4;i++){$('factTitle'+i).value=v.facts?.[i]?.title||'';$('factCaption'+i).value=v.facts?.[i]?.caption||'';}previewAbout();}
+   $(key+'Msg').textContent='';
+  },e=>{cmsReady[key]=false;$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
+ }
+ $('certMsg').textContent='Загружаю заказы…';
+ extraStops.push(onSnapshot(collection(db,'certificates'),snap=>{certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();},e=>{$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;renderCerts();}));
+}
+for(const key of ['contacts','about']){
+ $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};
+ $(key+'Form').onsubmit=async e=>{
+  e.preventDefault();if(!cmsReady[key])return;const msg=$(key+'Msg'),btn=e.currentTarget.querySelector('[type=submit]');
+  try{
+   let data;if(key==='contacts'){data=Object.fromEntries(Object.entries(contactFields).map(([k,id])=>[k,$(id).value.trim()]));for(const k of ['map','telegram','whatsapp','vk'])if(data[k]&&!safeLink(data[k]))throw Error('Укажите корректные ссылки https://.');}
+   else{data=readAbout();if(!data.title||data.benefits.length>20||data.benefits.some(t=>t.length>300))throw Error('Проверьте заголовок и преимущества (до 20 строк, до 300 символов каждое).');}
+   btn.disabled=true;await setDoc(doc(db,'settings',key),data);cmsDirty[key]=false;msg.textContent='Сохранено ✓';
+  }catch(e){msg.textContent='Не удалось сохранить: '+e.message;}finally{btn.disabled=!cmsReady[key];}
+ };
+}
+function renderCerts(){
+ const n=certOrders.filter(c=>c.status==='new').length;$('certCount').textContent=n;$('certCount').classList.toggle('hidden',!n);
+ const host=$('certList');host.replaceChildren();if(!certReady)return;
+ const q=$('certSearch').value.trim().toLowerCase(),f=$('certFilter').value;
+ const rows=certOrders.filter(c=>(f==='all'||c.status===f)&&(!q||[c.from,c.phone,c.recipient].some(v=>String(v||'').toLowerCase().includes(q))||(q.replace(/\D/g,'')&&String(c.phone).replace(/\D/g,'').includes(q.replace(/\D/g,''))))).sort((a,b)=>(b.status==='new')-(a.status==='new')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+ if(!rows.length){host.textContent='Заказов нет.';return;}
+ for(const c of rows){
+  const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');
+  el.innerHTML=`<div class="booking-head"><h3>${esc(c.from)}</h3><span class="badge ${esc(c.status)}">${esc(STATUS[c.status]||c.status)}</span></div><p><a href="tel:${esc(String(c.phone).replace(/[^+\d]/g,''))}">${esc(c.phone)}</a></p><p><strong>${esc(Number(c.amount).toLocaleString('ru-RU'))} ₽</strong></p><p>Получатель: ${esc(c.recipient||'—')}</p><p>Пожелание: ${esc(c.wish||'—')}</p><p class="msg">${c.createdAt?.toDate?esc(c.createdAt.toDate().toLocaleString('ru-RU')):''}</p><div class="actions"></div>`;
+  const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{if(['delete','cancelled'].includes(status)&&!confirm(label+' заказ?'))return;certBusy.add(c.id);renderCerts();try{const r=doc(db,'certificates',c.id);if(status==='delete')await deleteDoc(r);else await updateDoc(r,{status,updatedAt:serverTimestamp()});$('certMsg').textContent='Сохранено ✓';}catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}};el.querySelector('.actions').append(btn);};
+  if(c.status==='new')add('confirmed','Подтвердить');if(['new','confirmed'].includes(c.status)){add('completed','Выполнен');add('cancelled','Отменить');}add('delete','Удалить');host.append(el);
+ }
+}
+$('certSearch').oninput=renderCerts;$('certFilter').onchange=renderCerts;
+
 </script>
 </body>
 </html>

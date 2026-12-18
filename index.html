@@ -158,9 +158,9 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 <section id="about">
  <div class="wrap about">
   <div>
-   <h2 class="gold">О студии</h2>
-   <p>Alzhelisa — тихое место в вашем городе, где можно выдохнуть. Мы создали студию только для женщин, чтобы здесь было спокойно, уютно и по-настоящему безопасно.</p>
-   <ul class="vals">
+   <h2 class="gold" id="about-title">О студии</h2>
+   <p id="about-description">Alzhelisa — тихое место в вашем городе, где можно выдохнуть. Мы создали студию только для женщин, чтобы здесь было спокойно, уютно и по-настоящему безопасно.</p>
+   <ul class="vals" id="about-benefits">
     <li>Приглушённый свет, тёплые тона и аромасвечи в каждом кабинете</li>
     <li>Индивидуальная программа под ваш запрос и самочувствие</li>
     <li>Натуральные масла и косметика, чистое бельё и тёплые полотенца</li>
@@ -168,14 +168,14 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
    </ul>
    <button class="btn" data-book>Записаться на сеанс</button>
   </div>
-  <div class="facts" aria-label="Студия в цифрах">
-   <div class="fact"><b class="gold" data-count="5">0</b><span>лет заботы</span></div>
+  <div class="facts" id="about-facts" aria-label="Студия в цифрах">
+   <div class="fact"><b class="gold" >5</b><span>лет заботы</span></div>
    <div class="fact fact-text"><b class="gold">Большой выбор<br>программ</b></div>
    <div class="fact fact-text"><b class="gold">Уютное<br>пространство</b></div>
-   <div class="fact"><b class="gold" data-count="100">0</b><span>% только для женщин</span></div>
+   <div class="fact"><b class="gold" >100</b><span>% только для женщин</span></div>
   </div>
  </div>
- <p class="note" style="margin-top:28px">Тексты и цифры в разделе — пример оформления, замените их данными студии.</p>
+
 </section>
 
 <!-- ГАЛЕРЕЯ -->
@@ -190,13 +190,10 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 <style>
 #certificates{background:linear-gradient(180deg,#140b06,#1d1109)}
 .cert{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
-.gift{aspect-ratio:1.6;border-radius:24px;border:1px solid var(--gold2);padding:30px;position:relative;overflow:hidden;
- background:radial-gradient(circle at 80% 20%,rgba(255,200,120,.3),transparent 55%),linear-gradient(135deg,#3b2111,#1a0e07);box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(240,194,122,.15);display:flex;flex-direction:column;justify-content:space-between}
-.gift::before{content:"";position:absolute;inset:10px;border:1px solid rgba(240,194,122,.3);border-radius:16px;pointer-events:none}
-.gift .g-n{font-family:'Great Vibes',cursive;font-size:44px;line-height:1}
-.gift .g-t{letter-spacing:.4em;font-size:11px;color:#e6bd82}
-.gift .g-a{font-family:var(--serif);font-size:clamp(34px,5vw,52px);line-height:1}
-.gift .g-w{font-family:var(--serif);font-style:italic;font-size:19px;color:#e9d3b0;min-height:1.4em}
+.gift{aspect-ratio:1594/987;border-radius:4%;position:relative;overflow:hidden;background:#301b0e url(certificate-bg.webp) center/100% 100% no-repeat;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(240,194,122,.15);container-type:inline-size}
+.gift .g-values{position:absolute;left:4.6%;right:5%;top:68.8%;bottom:8%;display:flex;flex-direction:column;justify-content:flex-start;gap:1.2cqw;min-width:0}
+.gift .g-a{font-family:var(--serif);font-size:7.1cqw;line-height:1;white-space:nowrap;color:#f4c47d}
+.gift .g-w{font-family:var(--serif);font-style:italic;font-size:3.25cqw;color:#efcf98;line-height:1.12;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:90%}
 .form{display:grid;gap:16px}
 label{display:grid;gap:6px;font-size:13px;color:var(--muted);letter-spacing:.05em}
 input,select,textarea{width:100%;background:rgba(255,226,170,.06);border:1px solid rgba(232,181,104,.3);border-radius:14px;padding:13px 16px;color:var(--text);font:inherit;font-size:15px;outline:none;transition:.2s;color-scheme:dark}
@@ -217,8 +214,7 @@ label.has-err .err{display:block}
   <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
   <div class="cert">
    <div class="gift" aria-label="Предпросмотр сертификата">
-    <div><div class="g-n gold">Alzhelisa</div><div class="g-t">MASSAGE &amp; SPA · СЕРТИФИКАТ</div></div>
-    <div><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-w" id="pv-who">Для самой дорогой</div></div>
+    <div class="g-values"><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-w" id="pv-who">Для самой дорогой</div></div>
    </div>
    <form class="form" id="certForm" novalidate>
     <div>
@@ -230,11 +226,11 @@ label.has-err .err{display:block}
       <button type="button" data-v="10000">10 000 ₽</button>
      </div>
     </div>
-    <label>Для кого<input id="c-who" placeholder="Имя получательницы" autocomplete="off"></label>
-    <label>Пожелание<textarea id="c-wish" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
-    <label>Ваше имя<input id="c-from" placeholder="Как вас зовут" autocomplete="name"><span class="err">Укажите ваше имя</span></label>
-    <label>Телефон для связи<input id="c-phone" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
-    <button class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
+    <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
+    <label>Пожелание<textarea id="c-wish" maxlength="300" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
+    <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name"><span class="err">Укажите ваше имя</span></label>
+    <label>Телефон для связи<input id="c-phone" maxlength="32" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
+    <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
    </form>
   </div>
  </div>
@@ -266,14 +262,10 @@ label.has-err .err{display:block}
   <h2 class="sec-title gold">Контакты</h2>
   <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
   <div class="cgrid">
-   <div class="cc"><small>Телефон</small><b id="v-phone">+7 (900) 000-00-00</b><button class="btn sm ghost" data-copy="#v-phone">Скопировать номер</button></div>
-   <div class="cc"><small>Адрес</small><b id="v-addr">г. Ваш город, ул. Примерная, 1</b><button class="btn sm ghost" data-copy="#v-addr">Скопировать адрес</button></div>
-   <div class="cc"><small>Время работы</small>
-    <ul class="hours" id="hours"><li>Загружаем расписание…</li></ul>
-   </div>
+   <div class="cc"><small>Телефон</small><b id="v-phone">Уточняется</b><a id="phone-link" class="btn sm ghost hide" href="#">Позвонить</a></div>
+   <div class="cc"><small>Адрес</small><b id="v-addr">Уточняется</b><button id="address-copy" class="btn sm ghost hide" data-copy="#v-addr">Скопировать адрес</button><a id="map-link" class="btn sm ghost hide" target="_blank" rel="noopener noreferrer">На карте</a></div>
   </div>
-  <div class="social"><button class="btn" data-book>Записаться онлайн</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
-  <p class="note" style="text-align:center;margin-top:24px;color:#8f7d66;font-size:12.5px">Телефон и адрес — пример, замените их реальными данными.</p>
+  <div class="social"><a id="telegram-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">Telegram</a><a id="whatsapp-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="vk-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">ВКонтакте</a><button class="btn" data-book>Записаться онлайн</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
  </div>
 </section>
 
@@ -308,7 +300,7 @@ label.has-err .err{display:block}
    <div class="form">
     <label>Услуга<select id="b-service" required><option value="">Загружаем услуги…</option></select></label>
     <div class="row2">
-     <label>Дата<input id="b-date" type="date"><span class="err">Выберите дату</span></label>
+     <label>Дата<select id="b-date"><option value="">Выберите услугу</option></select><span class="err">Выберите дату</span></label>
      <label>Время<select id="b-time" required disabled><option value="">Выберите дату и услугу</option></select></label>
     </div>
     <label>Ваше имя<input id="b-name" maxlength="100" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
@@ -332,8 +324,9 @@ label.has-err .err{display:block}
 
 <script type="module">
 import { db } from './fb.js';
-import { collection, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS } from './booking.js';
+import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS, fitsSchedule } from './booking.js';
+import { DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink } from "./content.js";
 (function(){
 var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
  var DATA={massage:[],spa:[],care:[]};
@@ -381,28 +374,26 @@ $$('section[id]').forEach(function(s){io.observe(s)});
   var d={massage:[],spa:[],care:[]};
   snap.forEach(x=>{var s=x.data();if(d[s.category]&&typeof s.name==='string'&&s.name.trim()&&s.name.length<=300&&Number.isInteger(s.duration)&&s.duration>0&&typeof s.price==='number'&&s.price>=0)d[s.category].push({...s,id:x.id});});
   Object.values(d).forEach(a=>a.sort((x,y)=>(Number(x.order)||0)-(Number(y.order)||0)||x.name.localeCompare(y.name,'ru')));
-  DATA=d;serviceState='ready';render();fillSvc();
+  DATA=d;serviceState='ready';render();fillSvc();if($('#ov').classList.contains('open')){updateDateBounds();observeDay();}
  },()=>{DATA={massage:[],spa:[],care:[]};serviceState='error';render();fillSvc();});
 
-/* счётчики */
-var co=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;co.unobserve(e.target);var n=+e.target.dataset.count,t=0;var iv=setInterval(function(){t++;e.target.textContent=Math.round(n*t/30);if(t>=30)clearInterval(iv)},30)})},{threshold:.6});
-$$('[data-count]').forEach(function(c){co.observe(c)});
-
- /* время работы */
- function renderHours(){
-  var list=$('#hours');list.replaceChildren();
-  if(!schedule){var li=document.createElement('li');li.textContent=scheduleState==='loading'?'Загружаем расписание…':scheduleState==='error'?'Расписание недоступно':'Расписание пока не настроено';list.append(li);return;}
-  var td=weekday(localNow(schedule.utcOffsetMinutes).day);
-  [1,2,3,4,5,6,0].forEach(i=>{
-   var li=document.createElement('li'), left=document.createElement('span'), right=document.createElement('span'), d=schedule.days[i];
-   left.textContent=WEEKDAYS[i];right.textContent=d.enabled?timeText(d.start)+' – '+timeText(d.end):'Выходной';
-   if(i===td)li.classList.add('today');li.append(left,right);list.append(li);
-   if(d.enabled&&d.breaks.length){var br=document.createElement('li');br.style.fontSize='12px';br.style.color='var(--muted)';br.textContent='Перерывы: '+d.breaks.map(x=>timeText(x.start)+'–'+timeText(x.end)).join(', ');list.append(br);}
-  });
- }
- $('#yr').textContent=new Date().getFullYear();
- watchSchedule(v=>{schedule=v;scheduleState='ready';renderHours();if($('#ov').classList.contains('open')){updateDateBounds();observeDay();}else renderTimes();},()=>{schedule=null;scheduleState='error';renderHours();renderTimes();});
-
+/* Управляемый контент сайта */
+function renderAbout(data){
+ $('#about-title').textContent=data.title;$('#about-description').textContent=data.description;
+ const ul=$('#about-benefits');ul.replaceChildren();(data.benefits||[]).forEach(t=>{const li=document.createElement('li');li.textContent=t;ul.append(li)});
+ const host=$('#about-facts');host.replaceChildren();(data.facts||[]).forEach(f=>{const el=document.createElement('div');el.className='fact'+(!f.caption?' fact-text':'');const title=document.createElement('b');title.className='gold';title.textContent=f.title;el.append(title);if(f.caption){const cap=document.createElement('span');cap.textContent=f.caption;el.append(cap)}host.append(el)});
+}
+function renderContacts(c){
+ $('#v-phone').textContent=c.phone||'Уточняется';$('#v-addr').textContent=c.address||'Уточняется';
+ const phone=String(c.phone||'').replace(/[^+\d]/g,'');$('#phone-link').classList.toggle('hide',!phone);$('#phone-link').href='tel:'+phone;
+ $('#address-copy').classList.toggle('hide',!c.address);
+ for(const key of ['map','telegram','whatsapp','vk']){const link=$('#'+key+'-link'),url=safeLink(c[key]);link.classList.toggle('hide',!url);if(url)link.href=url;else link.removeAttribute('href');}
+}
+renderAbout(DEFAULT_ABOUT);renderContacts(DEFAULT_CONTACTS);
+onSnapshot(doc(db,'settings','about'),snap=>renderAbout(snap.exists()?snap.data():DEFAULT_ABOUT),()=>{});
+onSnapshot(doc(db,'settings','contacts'),snap=>renderContacts(snap.exists()?snap.data():DEFAULT_CONTACTS),()=>{});
+$('#yr').textContent=new Date().getFullYear();
+watchSchedule(v=>{schedule=v;scheduleState='ready';if($('#ov').classList.contains('open')){updateDateBounds();observeDay();}else renderTimes();},()=>{schedule=null;scheduleState='error';renderTimes();});
 /* копирование */
 function copy(text,btn,label){
  function done(){if(btn){var o=btn.textContent;btn.textContent='Скопировано ✓';setTimeout(function(){btn.textContent=o},1800)}}
@@ -416,10 +407,17 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  function setBookingMessage(t){$('#b-msg').textContent=t||'';}
  function setBookingError(t){$('#b-error').textContent=t||'';}
  function updateDateBounds(){
-  if(!schedule)return;
-  const today=localNow(schedule.utcOffsetMinutes).day, el=$('#b-date');
-  el.min=dateText(today);el.max=dateText(today+365);
-  if(!el.value||parseDay(el.value)<today||parseDay(el.value)>today+365)el.value=dateText(today);
+  if(!schedule){$('#b-date').replaceChildren(new Option('Расписание недоступно',''));$('#b-date').disabled=true;return;}
+  const now=localNow(schedule.utcOffsetMinutes),el=$('#b-date'),old=el.value,svc=selectedService();
+  el.replaceChildren(new Option('Выберите дату',''));
+  if(!svc){el.disabled=true;return;}
+  for(let day=now.day;day<=now.day+365;day++){
+   if(Array.from({length:48},(_,i)=>i).some(slot=>(day!==now.day||slot*30>now.minute)&&fitsSchedule(schedule,day,slot,svc.duration)))el.add(new Option(displayDate(day),dateText(day)));
+  }
+  if([...el.options].some(o=>o.value===old))el.value=old;
+  if(!el.value&&el.options.length>1)el.selectedIndex=1;
+  if(el.options.length===1)el.options[0].textContent='Нет рабочих дат для этой услуги';
+  el.disabled=submitting||el.options.length===1;
  }
  function stopBusy(){busyUnsubs.forEach(f=>f());busyUnsubs=[];busy={};currentDay=null;watchVersion++;}
  function observeDay(){
@@ -456,7 +454,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  }
  $$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
  $('#b-date').addEventListener('change',observeDay);
- $('#b-service').addEventListener('change',()=>{setBookingError('');renderTimes();});
+ $('#b-service').addEventListener('change',()=>{setBookingError('');updateDateBounds();observeDay();});
  $('#b-time').addEventListener('change',()=>{setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
  $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
  ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
@@ -504,14 +502,23 @@ $$('#amounts button').forEach(function(b){b.addEventListener('click',function(){
 $('#c-who').addEventListener('input',function(){$('#pv-who').textContent=this.value.trim()?'Для: '+this.value.trim():'Для самой дорогой'});
 $('#c-wish').addEventListener('input',function(){var w=this.value.trim();var who=$('#c-who').value.trim();$('#pv-who').textContent=w||(who?'Для: '+who:'Для самой дорогой')});
 ['c-from','c-phone'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});
-$('#certForm').addEventListener('submit',function(e){
- e.preventDefault();
- var a=check($('#c-from'),$('#c-from').value.trim().length>1),b=check($('#c-phone'),digits($('#c-phone').value)>=10);
+let certSending=false;
+$('#certForm').addEventListener('submit',async function(e){
+ e.preventDefault();if(certSending)return;
+ const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value.trim();
+ const a=check($('#c-from'),from.length>=2&&from.length<=100),b=check($('#c-phone'),digits(phone)>=10&&phone.length<=32);
  if(!(a&&b))return;
- var t='Заказ сертификата — Alzhelisa\nНоминал: '+money(amt)+'\nДля: '+($('#c-who').value.trim()||'не указано')+'\nПожелание: '+($('#c-wish').value.trim()||'—')+'\nЗаказчица: '+$('#c-from').value.trim()+'\nТелефон: '+$('#c-phone').value.trim();
- showDone('Заказ сертификата готов',t);
- ['c-from','c-phone'].forEach(function(i){$('#'+i).value=''});
+ const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
+ try{
+  const amount=amt;
+  await addDoc(collection(db,'certificates'),{amount,from,phone,recipient,wish,status:'new',createdAt:serverTimestamp()});
+  msg.textContent='Заказ отправлен. Администратор свяжется с вами.';
+  showDone('Заказ сертификата отправлен','Номинал: '+money(amount)+'\nДля: '+(recipient||'не указано'),true);
+  ['c-from','c-phone'].forEach(i=>$('#'+i).value='');
+ }catch(err){msg.textContent='Не удалось отправить заказ. Проверьте подключение и повторите попытку.';}
+ finally{certSending=false;btn.disabled=false;btn.textContent='Заказать сертификат';}
 });
+
 })();
 </script>
 </body>

@@ -37,13 +37,13 @@ export function defaultSchedule() {
 export function compileSchedule(input) {
   if (!Number.isInteger(input.utcOffsetMinutes)||input.utcOffsetMinutes < -720||input.utcOffsetMinutes>840) throw Error('Укажите корректный часовой пояс UTC.');
   if (typeof input.requireRestBeforeClose!=='boolean'||!Array.isArray(input.days)||input.days.length!==7) throw Error('Некорректное расписание.');
-  const days=input.days.map((d,i)=>{
+  const compileDay=(d,label)=>{
     if (typeof d.enabled!=='boolean'||!Number.isInteger(d.start)||!Number.isInteger(d.end)||d.start<0||d.end>1439||d.start>=d.end)
-      throw Error(WEEKDAYS_FULL[i]+': начало должно быть раньше конца.');
+      throw Error(label+': начало должно быть раньше конца.');
     const breaks=(d.breaks||[]).map(x=>({start:x.start,end:x.end})).sort((a,b)=>a.start-b.start);
     breaks.forEach((b,j)=>{
       if (!Number.isInteger(b.start)||!Number.isInteger(b.end)||b.start>=b.end||b.start<d.start||b.end>d.end||(j&&b.start<breaks[j-1].end))
-        throw Error(WEEKDAYS_FULL[i]+': перерывы должны быть внутри рабочего времени и не пересекаться.');
+        throw Error(label+': перерывы должны быть внутри рабочего времени и не пересекаться.');
     });
     const maxProcedure=Array(48).fill(0), maxBlock=Array(48).fill(0);
     if(d.enabled) for(let slot=0;slot<48;slot++){
@@ -55,12 +55,23 @@ export function compileSchedule(input) {
       maxBlock[slot]=next||input.requireRestBeforeClose?boundary-m:1470-m;
     }
     return {enabled:d.enabled,start:d.start,end:d.end,breaks,maxProcedure,maxBlock};
-  });
-  return {utcOffsetMinutes:input.utcOffsetMinutes,requireRestBeforeClose:input.requireRestBeforeClose,days};
+  };
+  const days=input.days.map((d,i)=>compileDay(d,WEEKDAYS_FULL[i]));
+  const mode=input.mode==='individual'?'individual':'weekly';
+  const overrides={};
+  for(const [key,d] of Object.entries(input.overrides||{})){
+    if(!/^\d+$/.test(key)||!Number.isSafeInteger(Number(key)))throw Error('Некорректная дата.');
+    overrides[key]=compileDay(d,displayDate(Number(key)));
+  }
+  if(Object.keys(overrides).length>400)throw Error('Можно настроить до 400 отдельных дат.');
+  return {utcOffsetMinutes:input.utcOffsetMinutes,requireRestBeforeClose:input.requireRestBeforeClose,days,mode,overrides};
+}
+export function daySchedule(schedule,day){
+  return schedule?.overrides?.[String(day)] || (schedule?.mode==='individual'?null:schedule?.days?.[weekday(day)]);
 }
 export function fitsSchedule(schedule,day,slot,duration) {
   if(!schedule||!Number.isInteger(day)||!Number.isInteger(slot)||slot<0||slot>47||!Number.isInteger(duration)||duration<1)return false;
-  const d=schedule.days?.[weekday(day)];
+  const d=daySchedule(schedule,day);
   return !!d?.enabled && duration<=d.maxProcedure?.[slot] && duration+REST<=d.maxBlock?.[slot];
 }
 export function portions(day,slot,count) {
@@ -151,6 +162,34 @@ export async function changeBooking(id,action) {
       for(let j=p.start;j<p.end;j++)if(slots[j]===id){slots[j]='';changed=true;}
       if(changed)tx.set(refs[i],{slots,lastBookingId:''});
     });
-    if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled'});
+    if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled',previousStatus:b.status});
+  });
+}
+
+// Перенос и восстановление: читаем все затронутые дни до первой записи,
+// освобождаем только слоты этой заявки, затем резервируем новое время.
+export async function moveBooking(id,day,slot,restore=false){
+  const ref=doc(db,'bookings',id);
+  return runTransaction(db,async tx=>{
+    const [bs,ss]=await Promise.all([tx.get(ref),tx.get(doc(db,'settings','schedule'))]);
+    if(!bs.exists()||!ss.exists())throw Error('Запись или расписание недоступны.');
+    const b=bs.data(),cfg=compileSchedule(ss.data());
+    if(restore?b.status!=='cancelled':!['new','confirmed'].includes(b.status))throw Error('Статус записи изменился.');
+    if(restore&&(day!==b.day||slot!==b.startSlot))throw Error('Восстановите на исходную дату.');
+    const now=localNow(cfg.utcOffsetMinutes);
+    if(day<now.day||day>now.day+365||(day===now.day&&slot*30<=now.minute)||!fitsSchedule(cfg,day,slot,b.duration))throw Error('Это время недоступно по расписанию.');
+    const old=portions(b.day,b.startSlot,b.slotCount),count=blockCount(b.duration),next=portions(day,slot,count);
+    const dates=[...new Set([...old,...next].map(p=>p.day))];
+    const refs=dates.map(d=>doc(db,'busy',String(d)));
+    const snaps=await Promise.all(refs.map(r=>tx.get(r)));
+    const map=Object.fromEntries(dates.map((d,i)=>[d,readBusy(snaps[i])]));
+    for(const p of old)for(let j=p.start;j<p.end;j++)if(map[p.day][j]===id)map[p.day][j]='';
+    for(const p of next){
+      if(!map[p.day].slice(p.start,p.end).every(x=>x===''))throw Error('Выбранное время уже занято. Выберите другое.');
+      map[p.day].fill(id,p.start,p.end);
+    }
+    refs.forEach((r,i)=>tx.set(r,{slots:map[dates[i]],lastBookingId:id}));
+    const status=restore?(b.previousStatus==='confirmed'?'confirmed':'new'):b.status;
+    tx.update(ref,{day,startSlot:slot,slotCount:count,utcOffsetMinutes:cfg.utcOffsetMinutes,status,updatedAt:serverTimestamp()});
   });
 }
