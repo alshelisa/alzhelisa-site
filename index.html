@@ -149,6 +149,8 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .fact{border:1px solid var(--line);border-radius:20px;padding:24px 18px;text-align:center;background:var(--card)}
 .fact b{display:block;font-family:var(--serif);font-size:44px;font-weight:500;line-height:1}
 .fact span{font-size:13px;color:var(--muted);letter-spacing:.04em}
+.fact.fact-text{display:grid;place-items:center;padding:24px 12px}
+.fact.fact-text b{font-size:clamp(18px,2.3vw,30px);line-height:1.15;overflow-wrap:anywhere;max-width:100%}
 .vals{list-style:none;margin:20px 0 26px;display:grid;gap:10px}
 .vals li{display:flex;gap:12px;align-items:flex-start;color:#d6c3a8}
 .vals li::before{content:"✦";color:var(--gold);font-size:13px;margin-top:5px}
@@ -169,8 +171,8 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
   </div>
   <div class="facts" aria-label="Студия в цифрах">
    <div class="fact"><b class="gold" data-count="5">0</b><span>лет заботы</span></div>
-   <div class="fact"><b class="gold" data-count="12">0</b><span>программ и ритуалов</span></div>
-   <div class="fact"><b class="gold" data-count="3">0</b><span>уютных кабинета</span></div>
+   <div class="fact fact-text"><b class="gold">Большой выбор<br>программ</b></div>
+   <div class="fact fact-text"><b class="gold">Уютное<br>пространство</b></div>
    <div class="fact"><b class="gold" data-count="100">0</b><span>% только для женщин</span></div>
   </div>
  </div>
