@@ -28,6 +28,12 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .msg{font-size:13px;color:var(--muted);min-height:1.2em}
 .msg.err{color:var(--danger)}
 .hidden{display:none!important}
+.admin-nav{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 24px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.admin-nav button{min-width:120px;background:transparent;border-color:var(--line)}
+.admin-nav button[aria-pressed="true"]{background:rgba(201,139,60,.25);border-color:var(--gold);color:var(--gold);font-weight:600}
+.admin-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.section-title{font-size:24px;margin:0;color:var(--gold);font-weight:500}
+@media(max-width:480px){.admin-nav button{flex:1;min-width:0}.section-title{font-size:22px}}
 .login{max-width:380px;margin:12vh auto 0}
 @media(max-width:700px){.grid,.row{grid-template-columns:1fr}}
 </style>
@@ -48,16 +54,29 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
  <div id="adminView" class="hidden">
   <div class="top">
-   <h1>Услуги и цены</h1>
-   <div class="btns">
-    <button id="addBtn">+ Добавить услугу</button>
-    <button id="seedBtn" class="ghost">Загрузить примеры</button>
-    <button id="outBtn" class="ghost">Выйти</button>
-   </div>
+   <h1>Панель администратора</h1>
+   <button id="outBtn" class="ghost" type="button">Выйти</button>
   </div>
-  <p id="gMsg" class="msg"></p>
-  <div id="list"></div>
-  <p class="msg">Изменения появляются на сайте после обновления страницы.</p>
+  <nav class="admin-nav" aria-label="Разделы панели администратора">
+   <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="true">Услуги</button>
+   <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="false">Записи</button>
+  </nav>
+  <section id="servicesPanel" aria-labelledby="servicesHeading">
+   <div class="top">
+    <h2 id="servicesHeading" class="section-title">Услуги и цены</h2>
+    <div class="btns">
+     <button id="addBtn">+ Добавить услугу</button>
+     <button id="seedBtn" class="ghost">Загрузить примеры</button>
+    </div>
+   </div>
+   <p id="gMsg" class="msg"></p>
+   <div id="list"></div>
+   <p class="msg">Изменения появляются на сайте после обновления страницы.</p>
+  </section>
+  <section id="bookingsPanel" class="hidden" aria-labelledby="bookingsHeading">
+   <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2></div>
+   <div class="box"><p class="msg" style="margin:0">Приём и отображение записей ещё не подключены.</p></div>
+  </section>
  </div>
 
 </div>
@@ -90,6 +109,16 @@ const SEED = [
 
 let services = [];
 
+function showSection(section) {
+  const showServices = section === 'services';
+  $('servicesPanel').classList.toggle('hidden', !showServices);
+  $('bookingsPanel').classList.toggle('hidden', showServices);
+  $('servicesTab').setAttribute('aria-pressed', String(showServices));
+  $('bookingsTab').setAttribute('aria-pressed', String(!showServices));
+}
+$('servicesTab').addEventListener('click', () => showSection('services'));
+$('bookingsTab').addEventListener('click', () => showSection('bookings'));
+
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -107,7 +136,10 @@ $('outBtn').addEventListener('click', () => signOut(auth));
 onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
-  if (user) load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
+  if (user) {
+    showSection('services');
+    load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
+  }
 });
 
 function showGlobal(text, isErr) {
