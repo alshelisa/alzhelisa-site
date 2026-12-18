@@ -1,5 +1,6 @@
 // Общая логика расписания и заявок. Все даты и время — по часовому поясу студии.
 import { db } from './fb.js';
+import { validPhone } from './phone.js';
 import { collection, doc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 export const DAY = 86400000, STEP = 30, REST = 15;
@@ -66,6 +67,17 @@ export function compileSchedule(input) {
   if(Object.keys(overrides).length>400)throw Error('Можно настроить до 400 отдельных дат.');
   return {utcOffsetMinutes:input.utcOffsetMinutes,requireRestBeforeClose:input.requireRestBeforeClose,days,mode,overrides};
 }
+// Apply one template to multiple explicit dates, preserving every other override.
+export function applyScheduleDates(schedule,dates,template){
+  const unique=[...new Set(dates)];
+  if(!unique.length||unique.some(day=>!Number.isSafeInteger(day)||day<0))throw Error('Выберите корректные даты.');
+  const overrides={...schedule.overrides};
+  for(const day of unique){
+    if(template===null)delete overrides[String(day)];
+    else overrides[String(day)]={enabled:template.enabled,start:template.start,end:template.end,breaks:template.breaks.map(b=>({...b}))};
+  }
+  return compileSchedule({...schedule,overrides});
+}
 export function daySchedule(schedule,day){
   return schedule?.overrides?.[String(day)] || (schedule?.mode==='individual'?null:schedule?.days?.[weekday(day)]);
 }
@@ -124,7 +136,7 @@ export async function createBooking(input) {
     if(day<now.day||day>now.day+365||(day===now.day&&slot*STEP<=now.minute))throw Error('Выберите будущее время.');
     if(duration!==input.duration||service.name!==input.serviceName||service.price!==input.price)throw Error('Услуга изменилась. Выберите её заново.');
     const name=input.name.trim(),phone=input.phone.trim(),note=input.note.trim();
-    if(name.length<2||name.length>100||phone.replace(/\D/g,'').length<10||phone.length>32||note.length>1000)throw Error('Проверьте имя, телефон и пожелания.');
+    if(name.length<2||name.length>100||!validPhone(phone)||note.length>1000)throw Error('Проверьте имя, телефон и пожелания.');
     const data={serviceId:input.serviceId,serviceName:service.name,duration,price:service.price,
       day,startSlot:slot,slotCount:count,utcOffsetMinutes:schedule.utcOffsetMinutes,
       name,phone,note,status:'new',createdAt:serverTimestamp()};

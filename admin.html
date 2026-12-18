@@ -54,6 +54,8 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.cal-head button{padding:8px 15px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.cal-grid .dow{text-align:center;font-size:12px;color:var(--muted)}
 .cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px}.cal-grid button.work{background:#253521;border-color:#658b62}.cal-grid button.off{background:#322019;color:#be998a}.cal-grid button.has-bookings{border-color:var(--gold);background:#48341d}.cal-grid button small{font-size:10px;color:var(--gold)}.cal-grid button:disabled{cursor:default;opacity:.4}.cal-legend{font-size:12px;color:var(--muted);margin:10px 0}.move-form{display:grid;gap:10px;margin:8px 0}.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
 @media(max-width:480px){.cal-grid{gap:3px}.cal-grid button{font-size:12px}.cal-grid button small{font-size:9px}.box{padding:14px}.cal-head button{padding:6px 10px}}
+.group-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.group-toolbar button{padding:9px 14px}.group-toolbar button[aria-pressed="true"]{background:#684218;color:#fff1d4;border-color:var(--gold)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);font-weight:600}.group-selected-mark{color:var(--gold);font-size:11px;line-height:1}.group-summary{overflow-wrap:anywhere}
+@media(max-width:480px){.group-toolbar button{font-size:12px;padding:8px 10px}.group-toolbar{gap:6px}}
 </style>
 </head>
 <body>
@@ -114,7 +116,13 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
      <p class="msg">Пока режим выключен, действует сохранённый недельный график с индивидуальными исключениями. Настройте рабочие даты перед включением.</p>
      <p class="msg">Шаг записи — 30 минут. Отдых — 15 минут; занятость округляется вверх до получаса.</p>
     </div>
-    <div class="box"><div id="scheduleCalendar"></div><div class="cal-legend">Зелёный — рабочий день, коричневый — выходной. Число — действующие записи.</div></div>
+    <div class="box">
+     <div class="group-toolbar"><button id="multiDates" class="ghost" type="button" aria-pressed="false">Выбрать несколько дней</button><span id="selectionCount" role="status" class="msg hidden"></span></div>
+     <div id="scheduleCalendar"></div>
+     <div class="cal-legend">Зелёный — рабочий день, коричневый — выходной, золотая рамка — выбранный день. Число — действующие записи.</div>
+     <div id="groupActions" class="group-toolbar hidden"><button id="selectMonth" type="button" class="ghost">Выбрать весь месяц</button><button id="clearDates" type="button" class="ghost">Снять выделение</button><button id="daysOff" type="button">Назначить выходными</button></div>
+     <p id="groupHint" class="msg hidden">Нажимайте даты для выбора или снятия выделения. Можно перейти в другой месяц.</p>
+    </div>
     <div id="scheduleDays"></div>
     <p id="scheduleWarning" class="schedule-warning msg" role="status"></p>
     <p id="scheduleMsg" class="msg" role="status"></p>
@@ -122,7 +130,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    </form>
   </section>
   <section id="contactsPanel" class="hidden"><h2 class="section-title">Контакты</h2><form id="contactsForm" class="box editor-form">
-   <label>Телефон<input id="contactPhone" maxlength="80" placeholder="+7…"></label>
+   <label>Телефон<input id="contactPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" value="+7" placeholder="+7-___-___-__-__"></label><p class="msg hidden" id="legacyPhoneHint"></p>
    <label>Адрес<textarea id="contactAddress" maxlength="300" rows="2"></textarea></label>
    <label>Ссылка на карту<input id="contactMap" type="url" maxlength="500" placeholder="https://…"></label>
    <label>Telegram<input id="contactTelegram" type="url" maxlength="500" placeholder="https://t.me/…"></label>
@@ -149,9 +157,10 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots } from './booking.js';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots } from './booking.js';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
+import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CATS = { massage: 'Массаж', spa: 'Spa-ритуалы', care: 'Косметология' };
@@ -395,6 +404,7 @@ $('bookingFilter').addEventListener('change',renderBookings);
 
 /* ---------- расписание ---------- */
 let bookingDate=null, bookingMonth=null, scheduleMonth=null, editingDay=null, draft=null;
+let multiMode=false, selectedDates=new Set(), groupEdited=false, dayEdited=false;
 function today(){return localNow(schedule?.utcOffsetMinutes??300).day;}
 function monthOf(day){return dateText(day).slice(0,7);}
 function calendar(id,month,selected,choose,shift,isSchedule){
@@ -411,58 +421,145 @@ function calendar(id,month,selected,choose,shift,isSchedule){
  for(let i=0;i<total;i++){
   const day=first+i,btn=document.createElement('button'),count=bookings.filter(b=>b.day===day&&b.status!=='cancelled').length;
   btn.type='button';btn.textContent=i+1;
-  if(isSchedule){const d=daySchedule(draft||schedule||defaultSchedule(),day);btn.classList.add(d?.enabled?'work':'off');btn.disabled=!scheduleReady||day<today()||day>today()+365;}
+  if(isSchedule){const d=daySchedule(draft||schedule||defaultSchedule(),day);btn.classList.add(d?.enabled?'work':'off');btn.disabled=!scheduleReady||scheduleSaving||day<today()||day>today()+365;}
   if(count){if(!isSchedule)btn.classList.add('has-bookings');const small=document.createElement('small');small.textContent=count+' зап.';btn.append(small);}
-  if(day===selected)btn.classList.add('selected');if(day===today())btn.classList.add('today');
+  const isSelected=selected instanceof Set?selected.has(day):day===selected;
+  if(isSelected){btn.classList.add('selected');if(isSchedule&&multiMode){const mark=document.createElement('span');mark.className='group-selected-mark';mark.textContent='✓';mark.setAttribute('aria-hidden','true');btn.append(mark);}}
+  if(isSchedule)btn.setAttribute('aria-pressed',String(isSelected));
+  if(day===today())btn.classList.add('today');
   btn.setAttribute('aria-label',displayDate(day)+', записей: '+count);btn.onclick=()=>choose(day);grid.append(btn);
  }host.append(grid);
 }
 function renderCalendars(){
+ if(scheduleSaving)$('scheduleDays').querySelectorAll('input,button').forEach(el=>el.disabled=true);
  bookingMonth ||= monthOf(today());scheduleMonth ||= monthOf(today());
  calendar('bookingCalendar',bookingMonth,bookingDate,d=>{bookingDate=d;renderCalendars();renderBookings();},m=>{bookingMonth=m;renderCalendars()},false);
  $('bookingDateLabel').textContent=bookingDate===null?'Показаны все даты':'Записи на '+displayDate(bookingDate);
- calendar('scheduleCalendar',scheduleMonth,editingDay,d=>{try{captureDay();editingDay=d;renderDayEditor();renderCalendars();}catch(e){$('scheduleMsg').textContent=e.message}},m=>{scheduleMonth=m;renderCalendars()},true);
+ calendar('scheduleCalendar',scheduleMonth,multiMode?selectedDates:editingDay,d=>{
+  try{
+   if(multiMode){
+    const wasEmpty=selectedDates.size===0;
+    if(selectedDates.has(d)){
+      if(selectedDates.size===1&&groupEdited&&!confirm('Снять последнюю дату и сбросить неприменённые настройки?'))return;
+      selectedDates.delete(d);
+    }else selectedDates.add(d);
+    if(wasEmpty||!selectedDates.size)renderDayEditor();
+    else updateGroupSummary();
+   }else{captureDay();editingDay=d;renderDayEditor();}
+   renderCalendars();
+  }catch(e){$('scheduleMsg').textContent=e.message;}
+ },m=>{scheduleMonth=m;renderCalendars()},true);
+ $('multiDates').textContent=multiMode?'Завершить выбор нескольких дней':'Выбрать несколько дней';
+ $('multiDates').setAttribute('aria-pressed',String(multiMode));$('multiDates').disabled=!scheduleReady||scheduleSaving;
+ $('selectionCount').classList.toggle('hidden',!multiMode);$('selectionCount').textContent='Выбрано дней: '+selectedDates.size;
+ $('groupActions').classList.toggle('hidden',!multiMode);$('groupHint').classList.toggle('hidden',!multiMode);
+ $('clearDates').disabled=!selectedDates.size||scheduleSaving;$('daysOff').disabled=!selectedDates.size||scheduleSaving;
+ $('selectMonth').disabled=!scheduleReady||scheduleSaving;
 }
 $('allDates').onclick=()=>{bookingDate=null;renderCalendars();renderBookings();};
+function groupCanDiscard(){
+ return !groupEdited||confirm('Неприменённые настройки выбранных дат будут сброшены. Продолжить?');
+}
+$('multiDates').onclick=()=>{
+ if(!scheduleReady||scheduleSaving||!draft)return;
+ try{
+  if(multiMode){if(!groupCanDiscard())return;selectedDates.clear();multiMode=false;editingDay=null;groupEdited=false;}
+  else{captureDay();multiMode=true;editingDay=null;selectedDates.clear();groupEdited=false;}
+  renderDayEditor();renderCalendars();
+ }catch(e){$('scheduleMsg').textContent=e.message;}
+};
+$('selectMonth').onclick=()=>{
+ if(!draft||!multiMode||scheduleSaving)return;
+ const first=parseDay(scheduleMonth+'-01'),date=new Date(first*86400000),total=new Date(Date.UTC(date.getUTCFullYear(),date.getUTCMonth()+1,0)).getUTCDate(),wasEmpty=!selectedDates.size;
+ for(let i=0;i<total;i++){const d=first+i;if(d>=today()&&d<=today()+365)selectedDates.add(d);}
+ if(wasEmpty)renderDayEditor();else updateGroupSummary();renderCalendars();
+};
+$('clearDates').onclick=()=>{
+ if(!groupCanDiscard())return;selectedDates.clear();groupEdited=false;renderDayEditor();renderCalendars();
+};
+$('daysOff').onclick=()=>{
+ if(!draft||!selectedDates.size||scheduleSaving)return;
+ if(groupEdited&&!confirm('Заменить неприменённые настройки выбранных дат на выходные?'))return;
+ try{applyGroup({enabled:false,start:600,end:1260,breaks:[]});renderDayEditor();}catch(e){$('scheduleMsg').textContent=e.message;}
+};
 function renderSchedule(value){
  draft=structuredClone(value);draft.overrides||={};draft.mode||='weekly';
  $('scheduleOffset').value=value.utcOffsetMinutes/60;$('scheduleStrict').checked=value.requireRestBeforeClose;$('individualMode').checked=draft.mode==='individual';
- editingDay=null;$('scheduleDays').textContent='Выберите день в календаре для настройки.';scheduleDirty=false;renderCalendars();
+ editingDay=null;selectedDates.clear();groupEdited=false;dayEdited=false;scheduleDirty=false;renderDayEditor();renderCalendars();
+}
+function updateGroupSummary(){
+ const el=$('scheduleDays').querySelector('.group-summary');if(!el)return;
+ const list=[...selectedDates].sort((a,b)=>a-b);
+ el.textContent='Даты: '+list.slice(0,14).map(displayDate).join(', ')+(list.length>14?' и ещё '+(list.length-14):'')+'. Время и перерывы будут одинаковыми у всех выбранных дней.';
+ const h=$('scheduleDays').querySelector('h3');if(h)h.textContent='Настройки выбранных дней ('+list.length+')';
 }
 function renderDayEditor(){
- $('scheduleDays').replaceChildren();if(editingDay===null)return;
- const d=daySchedule(draft,editingDay)||{enabled:false,start:600,end:1260,breaks:[]},el=document.createElement('div');el.className='box day-card';
- el.innerHTML=`<div class="booking-head"><h3>${displayDate(editingDay)}</h3><label class="check-line"><input class="day-enabled" type="checkbox" ${d.enabled?'checked':''}>Рабочий день</label></div>
+ $('scheduleDays').replaceChildren();
+ const day=multiMode?[...selectedDates][0]:editingDay;
+ if(day===undefined||day===null){$('scheduleDays').textContent=multiMode?'Выберите один или несколько дней.':'Выберите день в календаре для настройки.';dayEdited=false;groupEdited=false;return;}
+ const d=daySchedule(draft,day)||{enabled:false,start:600,end:1260,breaks:[]},el=document.createElement('div');el.className='box day-card';
+ el.innerHTML=`<div class="booking-head"><h3>${multiMode?'Настройки выбранных дней':displayDate(day)}</h3><label class="check-line"><input class="day-enabled" type="checkbox" ${d.enabled?'checked':''}>Рабочий день</label></div>
+ ${multiMode?'<p class="msg group-summary"></p>':''}
  <div class="day-fields"><div class="grid"><label>Начало<input class="day-start" type="time" value="${timeText(d.start)}"></label><label>Конец<input class="day-end" type="time" value="${timeText(d.end)}"></label></div><p class="msg">Перерывы</p><div class="breaks"></div><button class="ghost add-break" type="button">+ Добавить перерыв</button></div>
- <div class="actions"><button class="apply-day" type="button">Применить к дате</button><button class="ghost reset-day" type="button">Убрать настройку даты</button></div>`;
+ <div class="actions"><button class="apply-day" type="button">${multiMode?'Применить ко всем выбранным дням':'Применить к дате'}</button><button class="ghost reset-day" type="button">${multiMode?'Убрать настройки выбранных дней':'Убрать настройку даты'}</button></div>`;
  d.breaks.forEach(b=>appendBreak(el,b));
  const refresh=()=>el.querySelector('.day-fields').classList.toggle('hidden',!el.querySelector('.day-enabled').checked);
- el.querySelector('.day-enabled').onchange=refresh;refresh();
- el.querySelector('.add-break').onclick=()=>{appendBreak(el,{start:780,end:810});scheduleDirty=true;dayEdited=true;};
- el.querySelector('.apply-day').onclick=()=>{try{dayEdited=true;captureDay();scheduleDirty=true;renderCalendars();$('scheduleMsg').textContent='Дата настроена. Нажмите «Сохранить расписание», чтобы применить изменения.';}catch(e){$('scheduleMsg').textContent=e.message;}};
- el.querySelector('.reset-day').onclick=()=>{delete draft.overrides[String(editingDay)];scheduleDirty=true;dayEdited=false;renderDayEditor();renderCalendars();};
- el.oninput=()=>{dayEdited=true;scheduleDirty=true;};
- $('scheduleDays').append(el);dayEdited=false;
+ el.querySelector('.day-enabled').onchange=()=>{refresh();markDayEdited();};refresh();
+ el.querySelector('.add-break').onclick=()=>{appendBreak(el,{start:780,end:810});markDayEdited();};
+ el.querySelector('.apply-day').onclick=()=>{
+  try{
+   if(multiMode){applyGroup(readDayEditor(el));}
+   else{dayEdited=true;captureDay();scheduleDirty=true;renderCalendars();$('scheduleMsg').textContent='Дата настроена. Нажмите «Сохранить расписание», чтобы применить изменения.';}
+  }catch(e){$('scheduleMsg').textContent=e.message;}
+ };
+ el.querySelector('.reset-day').onclick=()=>{
+  try{
+   if(multiMode){if(!confirm('Удалить индивидуальные настройки '+selectedDates.size+' выбранных дат?'))return;applyGroup(null);}
+   else{draft=applyScheduleDates(draft,[editingDay],null);scheduleDirty=true;dayEdited=false;renderCalendars();}
+   renderDayEditor();
+  }catch(e){$('scheduleMsg').textContent=e.message;}
+ };
+ el.oninput=markDayEdited;
+ $('scheduleDays').append(el);dayEdited=false;groupEdited=false;updateGroupSummary();
 }
-let dayEdited=false;
+function markDayEdited(){
+ if(multiMode){groupEdited=true;$('scheduleMsg').textContent='Нажмите «Применить ко всем выбранным дням», затем «Сохранить расписание».';}
+ else dayEdited=true;
+ scheduleDirty=true;
+}
 function appendBreak(el,b){
  const row=document.createElement('div');row.className='break-row';
  row.innerHTML=`<label>С<input class="break-start" type="time" value="${timeText(b.start)}"></label><label>До<input class="break-end" type="time" value="${timeText(b.end)}"></label><button class="danger" type="button">Удалить</button>`;
- row.querySelector('button').onclick=()=>{row.remove();dayEdited=true;scheduleDirty=true;};el.querySelector('.breaks').append(row);
+ row.querySelector('button').onclick=()=>{row.remove();markDayEdited();};el.querySelector('.breaks').append(row);
 }
-function captureDay(){
- if(editingDay===null||!dayEdited)return;
- const el=$('scheduleDays').querySelector('.day-card');if(!el)return;
+function readDayEditor(el){
  const enabled=el.querySelector('.day-enabled').checked;
  const start=enabled?timeNumber(el.querySelector('.day-start').value):600,end=enabled?timeNumber(el.querySelector('.day-end').value):1260;
  const breaks=enabled?[...el.querySelectorAll('.break-row')].map(r=>({start:timeNumber(r.querySelector('.break-start').value),end:timeNumber(r.querySelector('.break-end').value)})):[];
- const raw={enabled,start,end,breaks};
- const next={...draft,overrides:{...draft.overrides,[String(editingDay)]:raw}};
- draft=compileSchedule(next);dayEdited=false;
+ return {enabled,start,end,breaks};
+}
+function captureDay(){
+ if(multiMode||editingDay===null||!dayEdited)return;
+ const el=$('scheduleDays').querySelector('.day-card');if(!el)return;
+ draft=applyScheduleDates(draft,[editingDay],readDayEditor(el));dayEdited=false;
+}
+function applyGroup(template){
+ if(!multiMode||!selectedDates.size||!draft)throw Error('Выберите дни в календаре.');
+ const dates=[...selectedDates];
+ draft=applyScheduleDates(draft,dates,template);groupEdited=false;scheduleDirty=true;
+ renderCalendars();$('scheduleMsg').textContent='Настройки применены к '+dates.length+' датам в черновике. Нажмите «Сохранить расписание».';
+ const affected=bookingReady?conflicts(draft,bookings).filter(b=>selectedDates.has(b.day)):[];
+ if(affected.length)$('scheduleMsg').textContent+=' Внимание: затронуто записей — '+affected.length+'. Записи не будут отменены.';
 }
 $('scheduleForm').addEventListener('input',()=>{scheduleDirty=true;});
-$('individualMode').onchange=()=>{try{captureDay();draft.mode=$('individualMode').checked?'individual':'weekly';renderDayEditor();renderCalendars()}catch(e){$('individualMode').checked=draft.mode==='individual';$('scheduleMsg').textContent=e.message}};
+$('individualMode').onchange=()=>{
+ try{
+  if(multiMode&&groupEdited)throw Error('Сначала примените настройки выбранных дней.');
+  captureDay();draft.mode=$('individualMode').checked?'individual':'weekly';renderDayEditor();renderCalendars();
+ }catch(e){$('individualMode').checked=draft.mode==='individual';$('scheduleMsg').textContent=e.message;}
+};
 function readSchedule(){
+ if(multiMode&&groupEdited)throw Error('Сначала нажмите «Применить ко всем выбранным дням».');
  captureDay();
  // Keep the historical schedule itself; trim only old date overrides, not bookings.
  const overrides=Object.fromEntries(Object.entries(draft.overrides).filter(([d])=>Number(d)>=today()-30));
@@ -484,7 +581,7 @@ $('scheduleForm').addEventListener('submit',async e=>{
   try{
     const candidate=readSchedule();
     if(candidate.mode==='individual'&&!Object.entries(candidate.overrides).some(([d,v])=>Number(d)>=today()&&v.enabled)&&!confirm('Не настроено ни одного будущего рабочего дня. Онлайн-запись будет закрыта. Сохранить?'))return;
-    scheduleSaving=true;btn.disabled=true;msg.textContent='Проверяю существующие записи…';
+    scheduleSaving=true;btn.disabled=true;['scheduleOffset','scheduleStrict','individualMode'].forEach(id=>$(id).disabled=true);renderCalendars();msg.textContent='Проверяю существующие записи…';
     const snap=await getDocs(collection(db,'bookings')),rows=snap.docs.map(d=>({...d.data(),id:d.id}));
     const affected=conflicts(candidate,rows);
     const warning=affected.length?'Новое расписание затрагивает '+affected.length+' записей: '+affected.slice(0,10).map(b=>displayDate(b.day)+' '+slotText(b.startSlot)+' — '+b.name).join('; ')+'. Записи НЕ будут отменены. Сохранить?':'';
@@ -492,7 +589,7 @@ $('scheduleForm').addEventListener('submit',async e=>{
     await setDoc(doc(db,'settings','schedule'),candidate);
     schedule=candidate;renderSchedule(candidate);msg.textContent='Расписание сохранено ✓';refreshScheduleWarning();
   }catch(err){msg.textContent='Не удалось сохранить: '+err.message;msg.className='msg err';}
-  finally{scheduleSaving=false;btn.disabled=!scheduleReady;}
+  finally{scheduleSaving=false;btn.disabled=!scheduleReady;['scheduleOffset','scheduleStrict','individualMode'].forEach(id=>$(id).disabled=false);$('scheduleDays').querySelectorAll('input,button').forEach(el=>el.disabled=false);renderCalendars();}
 });
 /* ---------- перенос ---------- */
 let moveDialog=null,moveWatch=[];
@@ -523,11 +620,13 @@ function openMove(b){
 }
 /* ---------- контакты, о студии, сертификаты ---------- */
 let extraStops=[],certOrders=[],certReady=false,certBusy=new Set(),cmsReady={contacts:false,about:false},cmsDirty={contacts:false,about:false};
+let contactOriginalPhone='',contactPhoneEdited=false;
+attachPhoneMask($('contactPhone'));$('contactPhone').addEventListener('input',()=>{contactPhoneEdited=true;$('legacyPhoneHint').classList.add('hidden');});
 const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactMap',telegram:'contactTelegram',whatsapp:'contactWhatsapp',vk:'contactVk'};
 function stopExtra(){
  closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
  $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
- draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;
+ draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
 }
 for(let i=0;i<4;i++)$('aboutFacts').insertAdjacentHTML('beforeend',`<div><label>Карточка ${i+1} — текст<input id="factTitle${i}" maxlength="80"></label><label>Подпись<input id="factCaption${i}" maxlength="100"></label></div>`);
 function readAbout(){return {title:$('aboutTitle').value.trim(),description:$('aboutDescription').value.trim(),benefits:$('aboutBenefits').value.split('\n').map(t=>t.trim()).filter(Boolean),facts:Array.from({length:4},(_,i)=>({title:$('factTitle'+i).value.trim(),caption:$('factCaption'+i).value.trim()}))};}
@@ -539,7 +638,16 @@ function startExtra(){
    cmsReady[key]=true;$(key+'Form').querySelector('[type=submit]').disabled=false;
    if(cmsDirty[key])return;
    const v=snap.exists()?snap.data():key==='contacts'?DEFAULT_CONTACTS:DEFAULT_ABOUT;
-   if(key==='contacts')Object.entries(contactFields).forEach(([k,id])=>$(id).value=v[k]||'');
+   if(key==='contacts'){
+    Object.entries(contactFields).forEach(([k,id])=>{if(k!=='phone')$(id).value=v[k]||'';});
+    contactOriginalPhone=String(v.phone||'');contactPhoneEdited=false;
+    const normalized=formatPhone(contactOriginalPhone);
+    const oldDigits=contactOriginalPhone.replace(/\D/g,'');
+    const compatible=!contactOriginalPhone||(validPhone(normalized)&&(oldDigits.length===10||(oldDigits.length===11&&/^[78]/.test(oldDigits))));
+    $('contactPhone').value=compatible?normalized:PHONE_PREFIX;
+    $('legacyPhoneHint').classList.toggle('hidden',compatible);
+    $('legacyPhoneHint').textContent=compatible?'':'Сохранённый номер: '+contactOriginalPhone+'. Он сохранится, пока вы не введёте новый.';
+   }
    else {$('aboutTitle').value=v.title||'';$('aboutDescription').value=v.description||'';$('aboutBenefits').value=(v.benefits||[]).join('\n');for(let i=0;i<4;i++){$('factTitle'+i).value=v.facts?.[i]?.title||'';$('factCaption'+i).value=v.facts?.[i]?.caption||'';}previewAbout();}
    $(key+'Msg').textContent='';
   },e=>{cmsReady[key]=false;$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
@@ -552,9 +660,9 @@ for(const key of ['contacts','about']){
  $(key+'Form').onsubmit=async e=>{
   e.preventDefault();if(!cmsReady[key])return;const msg=$(key+'Msg'),btn=e.currentTarget.querySelector('[type=submit]');
   try{
-   let data;if(key==='contacts'){data=Object.fromEntries(Object.entries(contactFields).map(([k,id])=>[k,$(id).value.trim()]));for(const k of ['map','telegram','whatsapp','vk'])if(data[k]&&!safeLink(data[k]))throw Error('Укажите корректные ссылки https://.');}
+   let data;if(key==='contacts'){data=Object.fromEntries(Object.entries(contactFields).map(([k,id])=>[k,$(id).value.trim()]));if(!contactPhoneEdited)data.phone=contactOriginalPhone;else if(data.phone===PHONE_PREFIX)data.phone='';else if(!validPhone(data.phone))throw Error('Введите телефон полностью: +7-917-753-43-91');for(const k of ['map','telegram','whatsapp','vk'])if(data[k]&&!safeLink(data[k]))throw Error('Укажите корректные ссылки https://.');}
    else{data=readAbout();if(!data.title||data.benefits.length>20||data.benefits.some(t=>t.length>300))throw Error('Проверьте заголовок и преимущества (до 20 строк, до 300 символов каждое).');}
-   btn.disabled=true;await setDoc(doc(db,'settings',key),data);cmsDirty[key]=false;msg.textContent='Сохранено ✓';
+   btn.disabled=true;await setDoc(doc(db,'settings',key),data);cmsDirty[key]=false;if(key==='contacts'){contactOriginalPhone=data.phone;contactPhoneEdited=false;}msg.textContent='Сохранено ✓';
   }catch(e){msg.textContent='Не удалось сохранить: '+e.message;}finally{btn.disabled=!cmsReady[key];}
  };
 }

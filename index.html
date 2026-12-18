@@ -229,7 +229,7 @@ label.has-err .err{display:block}
     <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
     <label>Пожелание<textarea id="c-wish" maxlength="300" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
     <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name"><span class="err">Укажите ваше имя</span></label>
-    <label>Телефон для связи<input id="c-phone" maxlength="32" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
+    <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel"><span class="err">Введите телефон полностью: +7-917-753-43-91</span></label>
     <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
    </form>
   </div>
@@ -304,7 +304,7 @@ label.has-err .err{display:block}
      <label>Время<select id="b-time" required disabled><option value="">Выберите дату и услугу</option></select></label>
     </div>
     <label>Ваше имя<input id="b-name" maxlength="100" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
-    <label>Телефон<input id="b-phone" maxlength="32" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel"><span class="err">Введите телефон — минимум 10 цифр</span></label>
+    <label>Телефон<input id="b-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel"><span class="err">Введите телефон полностью: +7-917-753-43-91</span></label>
     <label>Пожелания<textarea id="b-note" maxlength="1000" rows="2" placeholder="Необязательно"></textarea></label>
     <p id="b-msg" class="warn" role="status" aria-live="polite"></p>
      <p id="b-error" class="warn" style="color:#f0a68e" role="alert"></p>
@@ -327,6 +327,7 @@ import { db } from './fb.js';
 import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS, fitsSchedule } from './booking.js';
 import { DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink } from "./content.js";
+import { attachPhoneMask, validPhone, PHONE_PREFIX } from "./phone.js";
 (function(){
 var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
  var DATA={massage:[],spa:[],care:[]};
@@ -459,7 +460,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
  ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
  addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))closeModal()});
- function digits(s){return s.replace(/\D/g,'').length}
+ ['b-phone','c-phone'].forEach(id=>attachPhoneMask($('#'+id)));
  function check(input,ok){input.classList.toggle('bad',!ok);var l=input.closest('label');if(l)l.classList.toggle('has-err',!ok);return ok}
  function showDone(title,text,isBooking=false){
   $('#bookForm').classList.add('hide');$('#done').classList.remove('hide');
@@ -471,7 +472,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  }
  $('#bookForm').addEventListener('submit',async function(e){
   e.preventDefault();if(submitting)return;setBookingError('');
-  const a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),digits($('#b-phone').value)>=10),c=check($('#b-date'),!!$('#b-date').value);
+  const a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),validPhone($('#b-phone').value)),c=check($('#b-date'),!!$('#b-date').value);
   const svc=selectedService(),day=parseDay($('#b-date').value), value=$('#b-time').value,slot=Number(value);
   if(!(a&&b&&c&&svc&&value!==''&&availableSlots(schedule,day,svc.duration,busy).includes(slot))){setBookingError('Заполните данные и выберите доступное время.');return;}
   submitting=true;$('#b-submit').disabled=true;$('#b-submit').textContent='Отправляем…';$('#b-time').disabled=true;
@@ -481,7 +482,7 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
    await createBooking({serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day,startSlot:slot,name:$('#b-name').value,phone:$('#b-phone').value,note:$('#b-note').value});
    stopBusy();
    showDone('Заявка отправлена','Услуга: '+svc.name+'\nДата и время: '+displayDate(day)+', '+slotText(slot),true);
-   ['b-name','b-phone','b-note'].forEach(id=>$('#'+id).value='');
+   ['b-name','b-note'].forEach(id=>$('#'+id).value='');$('#b-phone').value=PHONE_PREFIX;
   }catch(err){
    submitting=false;observeDay();
    setBookingError(err.code==='permission-denied'?'Не удалось принять заявку. Возможно, время или расписание изменилось. Попробуйте ещё раз.':err.message||'Не удалось отправить заявку. Повторите попытку.');
@@ -506,7 +507,7 @@ let certSending=false;
 $('#certForm').addEventListener('submit',async function(e){
  e.preventDefault();if(certSending)return;
  const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value.trim();
- const a=check($('#c-from'),from.length>=2&&from.length<=100),b=check($('#c-phone'),digits(phone)>=10&&phone.length<=32);
+ const a=check($('#c-from'),from.length>=2&&from.length<=100),b=check($('#c-phone'),validPhone(phone));
  if(!(a&&b))return;
  const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
  try{
@@ -514,7 +515,7 @@ $('#certForm').addEventListener('submit',async function(e){
   await addDoc(collection(db,'certificates'),{amount,from,phone,recipient,wish,status:'new',createdAt:serverTimestamp()});
   msg.textContent='Заказ отправлен. Администратор свяжется с вами.';
   showDone('Заказ сертификата отправлен','Номинал: '+money(amount)+'\nДля: '+(recipient||'не указано'),true);
-  ['c-from','c-phone'].forEach(i=>$('#'+i).value='');
+  $('#c-from').value='';$('#c-phone').value=PHONE_PREFIX;
  }catch(err){msg.textContent='Не удалось отправить заказ. Проверьте подключение и повторите попытку.';}
  finally{certSending=false;btn.disabled=false;btn.textContent='Заказать сертификат';}
 });
