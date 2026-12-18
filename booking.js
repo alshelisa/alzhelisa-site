@@ -1,5 +1,6 @@
 // Общая логика расписания и заявок. Все даты и время — по часовому поясу студии.
 import { db } from './fb.js';
+import { courseType,checkDay,totals } from './course-model.js';
 import { validPhone } from './phone.js';
 import { collection, doc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
@@ -125,17 +126,21 @@ export async function createBooking(input) {
   const booking=doc(collection(db,'bookings'));
   return runTransaction(db,async tx=>{
     const scheduleSnap=await tx.get(doc(db,'settings','schedule'));
-    const serviceSnap=await tx.get(doc(db,'services',input.serviceId));
+    const cr=input.courseId?doc(db,'courses',input.courseId):null;
+    const serviceSnap=await tx.get(cr||doc(db,'services',input.serviceId));
     if(!scheduleSnap.exists())throw Error('Расписание ещё не настроено.');
     if(!serviceSnap.exists())throw Error('Услуга больше недоступна.');
-    const schedule=compileSchedule(scheduleSnap.data()), service=serviceSnap.data();
+    const schedule=compileSchedule(scheduleSnap.data()), raw=serviceSnap.data();
+    if(!cr&&courseType(raw))throw Error('Для курса оформите заявку на покупку.');
+    const service=cr?{...raw,name:raw.serviceName}:raw;
+    if(cr){checkDay(raw,input.day,localNow(schedule.utcOffsetMinutes).day);if(input.serviceId!==raw.serviceId)throw Error('Услуга курса изменилась.');}
     const duration=Number(service.duration);
     const slot=Number(input.startSlot), day=Number(input.day), count=blockCount(duration);
     if(!Number.isInteger(duration)||duration<1||!fitsSchedule(schedule,day,slot,duration))throw Error('Это время недоступно. Выберите другое.');
     const now=localNow(schedule.utcOffsetMinutes);
     if(day<now.day||day>now.day+365||(day===now.day&&slot*STEP<=now.minute))throw Error('Выберите будущее время.');
     if(duration!==input.duration||service.name!==input.serviceName||service.price!==input.price)throw Error('Услуга изменилась. Выберите её заново.');
-    const name=input.name.trim(),phone=input.phone.trim(),note=input.note.trim();
+    const name=(cr?raw.name:input.name).trim(),phone=(cr?raw.phone:input.phone).trim(),note=input.note.trim();
     if(name.length<2||name.length>100||!validPhone(phone)||note.length>1000)throw Error('Проверьте имя, телефон и пожелания.');
     const data={serviceId:input.serviceId,serviceName:service.name,duration,price:service.price,
       day,startSlot:slot,slotCount:count,utcOffsetMinutes:schedule.utcOffsetMinutes,
@@ -148,6 +153,7 @@ export async function createBooking(input) {
       if(!slots.slice(p.start,p.end).every(x=>x===''))throw Error('Это время уже занято. Выберите другое.');
       slots.fill(booking.id,p.start,p.end);return slots;
     });
+    if(cr){data.courseId=input.courseId;data.status='confirmed';data.price=0;tx.update(cr,{planned:raw.planned+1});}
     tx.set(booking,data);
     refs.forEach((ref,i)=>tx.set(ref,{slots:updated[i],lastBookingId:booking.id}));
     return booking.id;
@@ -159,8 +165,12 @@ export async function changeBooking(id,action) {
     const snap=await tx.get(ref);
     if(!snap.exists())throw Error('Запись уже удалена.');
     const b=snap.data();
+    const cr=b.courseId?doc(db,'courses',b.courseId):null;
+    const c=cr?(await tx.get(cr)).data():null;
+    if(cr){if(!c)throw Error('Курс не найден.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
     if(action==='confirmed'||action==='completed'){
       if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
+      if(cr&&action==='completed')tx.update(cr,{planned:c.planned-1,completed:c.completed+1});
       tx.update(ref,{status:action});return;
     }
     if(action!=='cancelled'&&action!=='delete')throw Error('Неизвестное действие.');
@@ -174,6 +184,7 @@ export async function changeBooking(id,action) {
       for(let j=p.start;j<p.end;j++)if(slots[j]===id){slots[j]='';changed=true;}
       if(changed)tx.set(refs[i],{slots,lastBookingId:''});
     });
+    if(cr)tx.update(cr,{planned:c.planned-1});
     if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled',previousStatus:b.status});
   });
 }
@@ -190,6 +201,8 @@ export async function moveBooking(id,day,slot,restore=false){
     if(restore&&(day!==b.day||slot!==b.startSlot))throw Error('Восстановите на исходную дату.');
     const now=localNow(cfg.utcOffsetMinutes);
     if(day<now.day||day>now.day+365||(day===now.day&&slot*30<=now.minute)||!fitsSchedule(cfg,day,slot,b.duration))throw Error('Это время недоступно по расписанию.');
+    const cr=b.courseId?doc(db,'courses',b.courseId):null, c=cr?(await tx.get(cr)).data():null;
+    if(cr){if(!c)throw Error('Курс не найден.');checkDay(c,day,now.day,restore);}
     const old=portions(b.day,b.startSlot,b.slotCount),count=blockCount(b.duration),next=portions(day,slot,count);
     const dates=[...new Set([...old,...next].map(p=>p.day))];
     const refs=dates.map(d=>doc(db,'busy',String(d)));
@@ -201,6 +214,7 @@ export async function moveBooking(id,day,slot,restore=false){
       map[p.day].fill(id,p.start,p.end);
     }
     refs.forEach((r,i)=>tx.set(r,{slots:map[dates[i]],lastBookingId:id}));
+    if(cr&&restore)tx.update(cr,{planned:c.planned+1});
     const status=restore?(b.previousStatus==='confirmed'?'confirmed':'new'):b.status;
     tx.update(ref,{day,startSlot:slot,slotCount:count,utcOffsetMinutes:cfg.utcOffsetMinutes,status,updatedAt:serverTimestamp()});
   });

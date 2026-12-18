@@ -1,0 +1,29 @@
+import {db} from './fb.js';
+import {validPhone} from './phone.js';
+import {collection,doc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {localNow} from './booking.js';
+import {courseType,WINDOW,totals} from './course-model.js';
+export async function buyCourse(s,name,phone){
+ name=name.trim();phone=phone.trim();if(name.length<2||name.length>100||!validPhone(phone))throw Error('Проверьте имя и полный номер телефона.');
+ const ref=doc(collection(db,'courses'));
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(doc(db,'services',s.id));if(!snap.exists())throw Error('Услуга недоступна.');
+  const v=snap.data();if(!courseType(v)||v.name!==s.name||v.price!==s.price||v.sessions!==s.sessions||v.duration!==s.duration)throw Error('Условия курса изменились. Откройте форму заново.');
+  const c={serviceId:s.id,serviceName:v.name,price:v.price,duration:v.duration,sessions:v.sessions,name,phone,planned:0,completed:0,paidDay:null,expiresDay:null,createdAt:serverTimestamp()};
+  totals(c);tx.set(ref,c);return ref.id;
+ });
+}
+export async function updateTerm(id,action,newDay,reason=''){
+ const ref=doc(db,'courses',id),ev=doc(collection(ref,'history'));
+ return runTransaction(db,async tx=>{
+  const [cs,ss]=await Promise.all([tx.get(ref),tx.get(doc(db,'settings','schedule'))]);
+  if(!cs.exists())throw Error('Курс не найден.');
+  const c=cs.data(),day=localNow(ss.data()?.utcOffsetMinutes??300).day;
+  if(action==='pay'){if(c.paidDay!=null)throw Error('Оплата уже подтверждена.');
+   tx.update(ref,{paidDay:day,expiresDay:day+WINDOW,paidAt:serverTimestamp()});
+   tx.set(ev,{action:'pay',at:serverTimestamp(),end:day+WINDOW});return;
+  }
+  if(action!=='extend'||c.paidDay==null||!Number.isSafeInteger(newDay)||newDay<=c.expiresDay||newDay<day||reason.length>300)throw Error('Выберите более позднюю дату не раньше сегодняшнего дня.');
+  tx.update(ref,{expiresDay:newDay});tx.set(ev,{action:'extend',at:serverTimestamp(),from:c.expiresDay,end:newDay,reason:reason.trim()});
+ });
+}

@@ -31,6 +31,7 @@ h1,h2,h3{font-family:var(--serif);font-weight:500}
 section{padding:96px 0;position:relative}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
+<link rel="stylesheet" href="./course.css">
 </head>
 <body>
 
@@ -333,6 +334,8 @@ label.has-err .err{display:block}
 </div>
 
 <script type="module">
+import {purchase} from './course-ui.js';
+import {courseType} from './course-model.js';
 import { db } from './fb.js';
 import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS, fitsSchedule } from './booking.js';
@@ -365,16 +368,16 @@ $$('section[id]').forEach(function(s){io.observe(s)});
   var message=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Не удалось загрузить услуги. Обновите страницу.':'Услуги скоро появятся';
   $('#grid').innerHTML=list.length?list.map(function(s,i){
    var img=/^images\/[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(s.imageUrl||'')?'<img class="cimg" src="'+esc(s.imageUrl)+'" alt="" loading="lazy">':'';
-   return '<article class="card" style="animation-delay:'+i*60+'ms">'+img+'<h3>'+esc(s.name)+'</h3><p>'+esc(s.description)+'</p><div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">Записаться</button></div></article>';
+   return '<article class="card" style="animation-delay:'+i*60+'ms">'+img+'<h3>'+esc(s.name)+'</h3><p>'+esc(s.description)+'</p><div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">'+(courseType(s)?'Купить':'Записаться')+'</button></div></article>';
   }).join(''):'<p class="note" style="grid-column:1/-1" role="status">'+message+'</p>';
  }
  function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
  $$('#tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
  $$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
- $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(b)openBook(b.dataset.svc)});
+ $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(!b)return;const svc=allServices().find(s=>s.id===b.dataset.svc);if(!svc)return;if(courseType(svc)){purchase([svc],()=>showDone('Заявка на курс отправлена',svc.name+' · '+money(svc.price),true),true);}else openBook(svc.id)});
  render();
  function fillSvc(){
-  var sel=$('#b-service'), previous=sel.value, list=allServices();
+  var sel=$('#b-service'), previous=sel.value, list=allServices().filter(s=>!courseType(s));
   sel.replaceChildren();
   if(!list.length){var empty=new Option(serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Ошибка загрузки':'Услуги скоро появятся','');sel.add(empty);sel.disabled=true;}
   else{list.forEach(s=>sel.add(new Option(s.name+' · '+s.duration+' мин',s.id)));sel.disabled=false;if(list.some(s=>s.id===previous))sel.value=previous;}
