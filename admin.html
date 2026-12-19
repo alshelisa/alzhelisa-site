@@ -70,7 +70,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .cal-grid button:disabled{cursor:default;opacity:1}.cal-grid button:disabled .cal-day-num{opacity:.68}
 .cal-day-line{display:inline-flex;gap:4px;align-items:center;justify-content:center}.cal-day-symbol{display:inline-flex;flex:none;align-items:center;justify-content:center;width:12px;height:12px;color:var(--cal-tone)}
 .calendar-work{--cal-tone:#a9d6aa}.calendar-off{--cal-tone:#b3a99e}
-.cal-day-symbol.dot::before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}.calendar-off .cal-day-symbol.dot::before{height:2px;width:8px;border-radius:2px}.cal-day-symbol svg{width:100%;height:100%;display:block}
+.cal-day-symbol.off-mark::before{content:"";height:2px;width:8px;background:currentColor;border-radius:2px}.cal-day-symbol.work-key::before{content:"";width:10px;height:10px;background:#223125;border:1px solid #8db794;border-radius:2px}.cal-day-symbol.break-lock{color:#efbd7b}.cal-day-symbol svg{width:100%;height:100%;display:block}
 .cal-grid button small{font-size:10px;color:#ffdc9d;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1px 4px;line-height:1.05;text-align:center;max-width:100%;font-variant-numeric:tabular-nums}
 .cal-count-main,.cal-count-course{white-space:nowrap}.cal-count-main{background:#4c361f;padding:2px 4px;border-radius:6px}.cal-count-course{color:#d9c1a0}
 .cal-legend{font-size:12px;color:#bfaa92;margin:10px 0;display:flex;gap:6px 12px;flex-wrap:wrap}.cal-legend>span{display:inline-flex;align-items:center;gap:4px}
@@ -741,14 +741,16 @@ function calendarDayState(model,day){
  if(!model)return null;
  return daySchedule(model,day)?.enabled?'work':'off';
 }
-function calendarSymbol(state){
- const el=document.createElement('span');el.className='cal-day-symbol dot';el.setAttribute('aria-hidden','true');
+function calendarSymbol(type){
+ const el=document.createElement('span');el.className='cal-day-symbol '+type;el.setAttribute('aria-hidden','true');
+ if(type==='break-lock')el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>';
  return el;
 }
 for(const legend of document.querySelectorAll('[data-calendar-legend]')){
  for(const [state,label] of Object.entries(CAL_DAY_STATES)){
-  const key=document.createElement('span');key.className='calendar-'+state;key.append(calendarSymbol(state),label);legend.append(key);
+  const key=document.createElement('span');key.className='calendar-'+state;key.append(calendarSymbol(state==='work'?'work-key':'off-mark'),label);legend.append(key);
  }
+ const lock=document.createElement('span');lock.append(calendarSymbol('break-lock'),'Есть перерыв');legend.append(lock);
  const count=document.createElement('span');count.textContent='Число — записи · К — сеансы курсов';legend.append(count);
  const selected=document.createElement('span');selected.textContent='Золотая рамка — выбранная дата';legend.append(selected);
 }
@@ -771,7 +773,10 @@ function calendar(id,month,selected,choose,shift,isSchedule){
   const state=calendarDayState(model,day),line=document.createElement('span'),num=document.createElement('span');
   btn.dataset.dayState=state||'unknown';
   line.className='cal-day-line';num.className='cal-day-num';num.textContent=i+1;line.append(num);
-  if(state){btn.classList.add('calendar-'+state);line.append(calendarSymbol(state));}
+  const hasBreak=state==='work'&&!!daySchedule(model,day)?.breaks?.length;
+  if(state)btn.classList.add('calendar-'+state);
+  if(hasBreak)line.append(calendarSymbol('break-lock'));
+  else if(state==='off')line.append(calendarSymbol('off-mark'));
   btn.append(line);
   if(isSchedule)btn.disabled=!scheduleReady||scheduleSaving||day<today()||day>today()+365;
   const kc=count?bookings.filter(b=>b.day===day&&b.courseId&&b.status!=='cancelled').length:0;
@@ -785,7 +790,7 @@ function calendar(id,month,selected,choose,shift,isSchedule){
   if(isSelected){btn.classList.add('selected');if(isSchedule&&multiMode){const mark=document.createElement('span');mark.className='group-selected-mark';mark.textContent='✓';mark.setAttribute('aria-hidden','true');btn.append(mark);}}
   btn.setAttribute('aria-pressed',String(isSelected));
   if(day===today())btn.classList.add('today');
-  const label=displayDate(day)+', записей: '+count+(kc?', сеансов курсов: '+kc:'')+(state?', '+CAL_DAY_STATES[state]:'');
+  const label=displayDate(day)+', записей: '+count+(kc?', сеансов курсов: '+kc:'')+(state?', '+CAL_DAY_STATES[state]:'')+(hasBreak?', есть перерыв':'');
   btn.setAttribute('aria-label',label);btn.title=label;btn.onclick=()=>choose(day);grid.append(btn);
  }host.append(grid);
 }
