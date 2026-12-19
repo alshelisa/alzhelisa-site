@@ -72,9 +72,9 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
    <ul>
     <li><a href="#home" data-s="home" class="on">Главная</a></li>
     <li><a href="#services" data-s="services">Услуги</a></li>
+    <li><a href="#certificates" data-s="certificates">Сертификаты</a></li>
     <li><a href="#about" data-s="about">О студии</a></li>
     <li><a href="#gallery" data-s="gallery">Галерея</a></li>
-    <li><a href="#certificates" data-s="certificates">Сертификаты</a></li>
     <li><a href="#training" data-s="training">Обучение</a></li>
     <li><a href="#contacts" data-s="contacts">Контакты</a></li>
    </ul>
@@ -139,6 +139,64 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
  </div>
 </section>
 
+<!-- СЕРТИФИКАТЫ -->
+<style>
+#certificates{background:linear-gradient(180deg,#140b06,#1d1109)}
+.cert{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
+.gift{aspect-ratio:1594/987;border-radius:4%;position:relative;overflow:hidden;background:#301b0e url(certificate-bg.webp) center/100% 100% no-repeat;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(240,194,122,.15);container-type:inline-size}
+.gift .g-values{position:absolute;inset:0;min-width:0}
+.gift .g-a,.gift .g-recipient,.gift .g-w{position:absolute;left:4.6%;text-shadow:0 1px 4px rgba(20,8,2,.65)}
+.gift .g-a{top:43%;font-family:var(--serif);font-size:7.1cqw;line-height:1;white-space:nowrap;color:#f4c47d}
+.gift .g-recipient,.gift .g-w{font-family:var(--serif);color:#ffe0aa;line-height:1.18;overflow-wrap:anywhere;overflow:hidden}
+.gift .g-recipient{top:56%;bottom:29%;right:55%;font-size:3.5cqw;font-weight:600}
+.gift .g-w{top:73.4%;bottom:6.8%;right:5%;font-size:3.5cqw;font-style:italic}
+.wish-count{justify-self:end;color:var(--muted);font-size:12px;letter-spacing:0}
+.form{display:grid;gap:16px}
+label{display:grid;gap:6px;font-size:13px;color:var(--muted);letter-spacing:.05em}
+input,select,textarea{width:100%;background:rgba(255,226,170,.06);border:1px solid rgba(232,181,104,.3);border-radius:14px;padding:13px 16px;color:var(--text);font:inherit;font-size:15px;outline:none;transition:.2s;color-scheme:dark}
+select option{background:#1c110a}
+input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,194,122,.15)}
+input.bad,select.bad{border-color:#e07a5f}
+.err{color:#f0a08a;font-size:12.5px;min-height:0;display:none}
+.has-err>.err{display:block}
+.time-mobile.bad{outline:1px solid #e07a5f;outline-offset:3px;border-radius:10px}
+.order-price{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:rgba(255,226,170,.06);font-size:14px;color:var(--text)}
+.order-price output{color:var(--gold);font-size:16px;font-weight:600}
+.amounts{display:flex;gap:10px;flex-wrap:wrap}
+.amounts button{padding:10px 20px;border:1px solid var(--line);border-radius:30px;font-family:var(--serif);font-size:20px;transition:.2s}
+.amounts button.on,.amounts button:hover{border-color:var(--gold);background:rgba(201,139,60,.3)}
+@media(max-width:820px){.cert{grid-template-columns:1fr;gap:32px}}
+</style>
+<section id="certificates">
+ <div class="wrap">
+  <h2 class="sec-title gold">Подарочные сертификаты</h2>
+  <p class="sec-sub">Подарите близкому человеку время для себя. Выберите сумму — получательница сама выберет процедуру.</p>
+  <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
+  <div class="cert">
+   <div class="gift" role="group" aria-label="Предпросмотр сертификата">
+    <div class="g-values"><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-recipient" id="pv-who">Для самой дорогой</div><div class="g-w" id="pv-wish" hidden></div></div>
+   </div>
+   <form class="form" id="certForm" novalidate>
+    <div>
+     <div style="font-size:13px;color:var(--muted);letter-spacing:.05em;margin-bottom:8px">Номинал</div>
+     <div class="amounts" id="amounts">
+      <button type="button" data-v="3000" aria-pressed="false">3 000 ₽</button>
+      <button type="button" data-v="5000" class="on" aria-pressed="true">5 000 ₽</button>
+      <button type="button" data-v="8000" aria-pressed="false">8 000 ₽</button>
+      <button type="button" data-v="10000" aria-pressed="false">10 000 ₽</button>
+     </div>
+    </div>
+    <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">5 000 ₽</output></p>
+    <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
+    <label>Пожелание<textarea id="c-wish" maxlength="240" rows="2" aria-describedby="c-wish-count" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea><span class="wish-count" id="c-wish-count">0 из 120</span></label>
+    <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name" required aria-describedby="c-from-error"><span class="err" id="c-from-error">Укажите имя (не менее двух символов)</span></label>
+    <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel" required aria-describedby="c-phone-error"><span class="err" id="c-phone-error">Введите полный номер телефона: +7-XXX-XXX-XX-XX</span></label>
+    <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
+   </form>
+  </div>
+ </div>
+</section>
+
 <!-- О СТУДИИ -->
 <style>
 #about{background:radial-gradient(ellipse 50% 60% at 85% 40%,rgba(180,110,40,.18),transparent 70%),#140b06}
@@ -184,60 +242,6 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
  <div class="wrap">
   <h2 class="sec-title gold">Галерея</h2>
   <p class="sec-sub">Фотографии студии появятся здесь позже.</p>
- </div>
-</section>
-
-<!-- СЕРТИФИКАТЫ -->
-<style>
-#certificates{background:linear-gradient(180deg,#140b06,#1d1109)}
-.cert{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
-.gift{aspect-ratio:1594/987;border-radius:4%;position:relative;overflow:hidden;background:#301b0e url(certificate-bg.webp) center/100% 100% no-repeat;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(240,194,122,.15);container-type:inline-size}
-.gift .g-values{position:absolute;left:4.6%;right:5%;top:68.8%;bottom:8%;display:flex;flex-direction:column;justify-content:flex-start;gap:1.2cqw;min-width:0}
-.gift .g-a{font-family:var(--serif);font-size:7.1cqw;line-height:1;white-space:nowrap;color:#f4c47d}
-.gift .g-w{font-family:var(--serif);font-style:italic;font-size:3.25cqw;color:#efcf98;line-height:1.12;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:90%}
-.form{display:grid;gap:16px}
-label{display:grid;gap:6px;font-size:13px;color:var(--muted);letter-spacing:.05em}
-input,select,textarea{width:100%;background:rgba(255,226,170,.06);border:1px solid rgba(232,181,104,.3);border-radius:14px;padding:13px 16px;color:var(--text);font:inherit;font-size:15px;outline:none;transition:.2s;color-scheme:dark}
-select option{background:#1c110a}
-input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,194,122,.15)}
-input.bad,select.bad{border-color:#e07a5f}
-.err{color:#f0a08a;font-size:12.5px;min-height:0;display:none}
-.has-err>.err{display:block}
-.time-mobile.bad{outline:1px solid #e07a5f;outline-offset:3px;border-radius:10px}
-.order-price{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:rgba(255,226,170,.06);font-size:14px;color:var(--text)}
-.order-price output{color:var(--gold);font-size:16px;font-weight:600}
-.amounts{display:flex;gap:10px;flex-wrap:wrap}
-.amounts button{padding:10px 20px;border:1px solid var(--line);border-radius:30px;font-family:var(--serif);font-size:20px;transition:.2s}
-.amounts button.on,.amounts button:hover{border-color:var(--gold);background:rgba(201,139,60,.3)}
-@media(max-width:820px){.cert{grid-template-columns:1fr;gap:32px}}
-</style>
-<section id="certificates">
- <div class="wrap">
-  <h2 class="sec-title gold">Подарочные сертификаты</h2>
-  <p class="sec-sub">Подарите близкому человеку время для себя. Выберите сумму — получательница сама выберет процедуру.</p>
-  <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
-  <div class="cert">
-   <div class="gift" aria-label="Предпросмотр сертификата">
-    <div class="g-values"><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-w" id="pv-who">Для самой дорогой</div></div>
-   </div>
-   <form class="form" id="certForm" novalidate>
-    <div>
-     <div style="font-size:13px;color:var(--muted);letter-spacing:.05em;margin-bottom:8px">Номинал</div>
-     <div class="amounts" id="amounts">
-      <button type="button" data-v="3000" aria-pressed="false">3 000 ₽</button>
-      <button type="button" data-v="5000" class="on" aria-pressed="true">5 000 ₽</button>
-      <button type="button" data-v="8000" aria-pressed="false">8 000 ₽</button>
-      <button type="button" data-v="10000" aria-pressed="false">10 000 ₽</button>
-     </div>
-    </div>
-    <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">5 000 ₽</output></p>
-    <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
-    <label>Пожелание<textarea id="c-wish" maxlength="300" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
-    <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name" required aria-describedby="c-from-error"><span class="err" id="c-from-error">Укажите имя (не менее двух символов)</span></label>
-    <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel" required aria-describedby="c-phone-error"><span class="err" id="c-phone-error">Введите полный номер телефона: +7-XXX-XXX-XX-XX</span></label>
-    <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
-   </form>
-  </div>
  </div>
 </section>
 
@@ -573,12 +577,41 @@ $$('#amounts button').forEach(function(b){b.addEventListener('click',function(){
  $$('#amounts button').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on))});
  amt=+b.dataset.v;$('#pv-amount').textContent=money(amt);$('#c-price').value=money(amt);
 })});
-$('#c-who').addEventListener('input',function(){$('#pv-who').textContent=this.value.trim()?'Для: '+this.value.trim():'Для самой дорогой'});
-$('#c-wish').addEventListener('input',function(){var w=this.value.trim();var who=$('#c-who').value.trim();$('#pv-who').textContent=w||(who?'Для: '+who:'Для самой дорогой')});
+const wishLimit=120,wishField=$('#c-wish'),wishPreview=$('#pv-wish'),whoPreview=$('#pv-who');
+function fitGiftText(el,minSize){
+ if(el.hidden||!el.clientHeight)return;
+ let size=3.5;el.style.fontSize=size+'cqw';
+ while(size>minSize&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){
+  size=Math.max(minSize,size-.15);el.style.fontSize=size+'cqw';
+ }
+}
+function fitGift(){fitGiftText(whoPreview,1.7);fitGiftText(wishPreview,2.25);}
+function renderWho(){
+ const who=$('#c-who').value.trim();
+ whoPreview.textContent=who?'Для: '+who:'Для самой дорогой';
+ fitGiftText(whoPreview,1.7);
+}
+function renderWish(event){
+ const chars=Array.from(wishField.value), limited=chars.slice(0,wishLimit).join('');
+ if(chars.length>wishLimit&&!event?.isComposing){
+  const caret=wishField.selectionStart;
+  wishField.value=limited;
+  if(caret!=null)wishField.setSelectionRange(Math.min(caret,limited.length),Math.min(caret,limited.length));
+ }
+ $('#c-wish-count').textContent=Math.min(chars.length,wishLimit)+' из '+wishLimit;
+ wishPreview.textContent=limited.trim();wishPreview.hidden=!wishPreview.textContent;
+ fitGiftText(wishPreview,2.25);
+}
+$('#c-who').addEventListener('input',renderWho);
+wishField.addEventListener('input',renderWish);
+wishField.addEventListener('compositionend',renderWish);
+window.addEventListener('pageshow',()=>{renderWho();renderWish();});
+if('ResizeObserver' in window)new ResizeObserver(fitGift).observe($('.gift'));
+document.fonts?.ready.then(fitGift);
 ['c-from','c-phone'].forEach(id=>$('#'+id).addEventListener('input',function(){if(this.hasAttribute('aria-invalid'))check(this,id==='c-phone'?validPhone(this.value):this.value.trim().length>=2)}));
 let certSending=false;
 $('#certForm').addEventListener('submit',async function(e){
- e.preventDefault();if(certSending)return;
+ e.preventDefault();if(certSending)return;renderWish();
  const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value.trim();
  if(!validate([[$('#c-from'),from.length>=2&&from.length<=100],[$('#c-phone'),validPhone(phone)]]))return;
  const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
