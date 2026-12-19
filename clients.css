@@ -14,3 +14,6 @@
 .client-picker-well{max-height:45dvh;overflow:auto;margin-top:6px}.client-note-controls{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:640px){.client-row{grid-template-columns:1fr;gap:4px}.client-row .actions{justify-content:flex-start}.client-tabs button,.client-filters button{font-size:12px}.client-avatar{min-width:36px;height:36px}.client-picker-well{max-height:35dvh}}
 .client-dialog [hidden]{display:none!important}
+
+.client-dialog.client-inline{position:static;inset:auto;width:100%;margin:0 0 16px;max-height:none;overflow:visible}
+#clientEditor:empty{display:none}

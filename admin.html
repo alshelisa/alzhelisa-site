@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Управление — Alzhelisa</title>
-<link rel="stylesheet" href="./clients.css?v=6.22">
+<link rel="stylesheet" href="./clients.css?v=6.23">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -242,6 +242,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <label>Поиск по ФИО или телефону<input id="clientSearch" type="search" placeholder="Например, Иванова или +7 900…"></label>
    </div>
    <div id="clientContent"></div>
+   <div id="clientEditor"></div>
   </section>
   <section id="aboutPanel" class="hidden"><h2 class="section-title">О студии</h2><form id="aboutForm" class="box editor-form">
    <label>Заголовок<input id="aboutTitle" required maxlength="100"></label><label>Описание<textarea id="aboutDescription" rows="5" maxlength="2500"></textarea></label>
@@ -255,7 +256,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js?v=6.22';
-import {clientPanel,clientPhone} from './clients.js?v=6.22';
+import {clientPanel,clientPhone} from './clients.js?v=6.23';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -285,13 +286,14 @@ function showSection(section) {
   }
   clients.sections(section==='clients');
 }
-for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients'])$(key+'Tab').addEventListener('click',()=>showSection(key));
+for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients'])$(key+'Tab').addEventListener('click',
+ ()=>clients.requestLeave(()=>{showSection(key);if(key==='clients')clients.all();}));
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
 const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();}});
 const clients=clientPanel({
- host:$('clientContent'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
+ host:$('clientContent'),editor:$('clientEditor'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
  authorized:()=>auth.currentUser?.email==='admin@alzhelisa.ru',
  show:()=>showSection('clients'),
  records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
@@ -321,7 +323,7 @@ $('loginForm').addEventListener('submit', async e => {
     $('lBtn').disabled = false;
   }
 });
-$('outBtn').addEventListener('click', () => signOut(auth));
+$('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);

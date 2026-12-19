@@ -1,4 +1,5 @@
 import {db} from './fb.js';
+import {attachPhoneMask,formatPhone,validPhone} from './phone.js';
 import {collection,doc,onSnapshot,runTransaction,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {status as courseStatus,totals as courseTotals} from './course-model.js';
 
@@ -7,7 +8,7 @@ export function clientPhone(raw){
  if(/^\d{10}$/.test(d))return '+7'+d;
  return /^[78]\d{10}$/.test(d)?'+7'+d.slice(1):'';
 }
-const phoneLabel=p=>p?.replace(/^\+7(\d{3})(\d{3})(\d{2})(\d{2})$/,'+7 $1 $2-$3-$4')||'—';
+const phoneLabel=p=>{const c=clientPhone(p);return c?formatPhone(c):p||'—';};
 const clean=(s,n)=>String(s??'').trim().slice(0,n);
 const norm=s=>String(s??'').toLocaleLowerCase('ru').replaceAll('ё','е').trim().replace(/\s+/g,' ');
 const matches=(c,term)=>!term||norm(c.name).includes(norm(term))||(
@@ -42,7 +43,7 @@ export function clientPanel(env){
  const clientCol=collection(db,'clients'),linkCol=collection(db,'clientLinks');
  let profiles=new Map(),links=new Map(),stops=[],detailStop=null,detailData=null;
  let current=null,tab='overview',stateFilter='completed',kindFilter='all',generation=0,active=false;
- let serverProfiles=false,serverLinks=false,loadError='',dialog=null,pendingDb=false;
+ let serverProfiles=false,serverLinks=false,loadError='',dialog=null,leavePrompt=null,pendingDb=false;
  const authenticated=()=>env.authorized();
  const usable=()=>authenticated()&&serverProfiles&&serverLinks;
  const ref=id=>doc(clientCol,id);
@@ -53,27 +54,73 @@ export function clientPanel(env){
   if(!dialog)return;
   const d=dialog;dialog=null;d.ret=value;d.node.close();
  }
- function modal(title){
+ function modal(title,inline=false){
   if(dialog)dismiss(null);
-  const node=el('dialog',null,'client-dialog'),content=el('div',null,'client-fields');
+  const node=el('dialog',null,inline?'client-dialog client-inline':'client-dialog'),content=el('div',null,'client-fields');
   const heading=el('h2',title,'section-title');node.setAttribute('aria-label',title);
   const message=el('p',null,'msg');message.setAttribute('role','status');
-  node.append(heading,content,message);document.body.append(node);
+  node.append(heading,content,message);
+  (inline?env.editor:document.body).append(node);
   let resolve;const result=new Promise(r=>resolve=r);
-  const d={node,content,message,result,ret:null,lock:false};
+  const d={node,content,message,result,ret:null,lock:false,inline,form:null,initial:null,afterSave:null};
   dialog=d;
-  node.addEventListener('cancel',e=>{e.preventDefault();if(!d.lock)dismiss(null);});
-  node.addEventListener('close',()=>{node.remove();if(dialog===d)dialog=null;resolve(d.ret);},{once:true});
-  node.showModal();
+  node.addEventListener('cancel',e=>{
+   e.preventDefault();if(d.lock)return;
+   if(d.inline)requestLeave(()=>{});else dismiss(null);
+  });
+  node.addEventListener('close',()=>{
+   node.remove();if(dialog===d)dialog=null;resolve(d.ret);
+   if(d.inline&&active&&authenticated())render();
+  },{once:true});
+  if(inline)node.show();else node.showModal();
   return d;
+ }
+ function values(d){
+  return d.form?JSON.stringify([...d.form.querySelectorAll('input,textarea,select')].map(n=>n.value)):null;
+ }
+ function rememberForm(d,form){
+  d.form=form;d.initial=values(d);
+  if(d.inline&&active)render();
+ }
+ function requestLeave(proceed){
+  if(!authenticated())return;
+  const d=dialog;
+  if(!d){proceed();return;}
+  // Create/link dialogs are modal and keep their own cancel buttons.
+  if(!d.inline||d.lock||leavePrompt)return;
+  if(values(d)===d.initial){dismiss(null);proceed();return;}
+  const ask=el('dialog',null,'client-dialog');
+  ask.setAttribute('aria-label','Несохранённые изменения');
+  const actions=el('div',null,'actions');
+  let follow=null;
+  const close=mode=>{follow=mode;ask.close();};
+  actions.append(btn('Остаться',()=>close(null)),btn('Выйти без сохранения',()=>close('discard'),'danger'),btn('Сохранить',()=>close('save'),''));
+  ask.append(el('h2','Сохранить изменения?','section-title'),el('p','Изменения в карточке ещё не сохранены.'),actions);
+  leavePrompt=ask;document.body.append(ask);
+  ask.addEventListener('close',()=>{
+   ask.remove();if(leavePrompt===ask)leavePrompt=null;
+   if(dialog!==d||!authenticated())return;
+   if(follow==='discard'){dismiss(null);proceed();}
+   if(follow==='save'){
+    d.afterSave=proceed;d.form?.requestSubmit();
+    if(!d.lock)d.afterSave=null;
+   }
+  },{once:true});
+  ask.showModal();actions.firstChild.focus();
  }
  async function action(d,work,success){
   if(d.lock||dialog!==d)return;
   d.lock=true;d.message.textContent='Сохраняю…';
   const controls=[...d.content.querySelectorAll('input,textarea,select,button')].map(n=>[n,n.disabled]);
   controls.forEach(([n])=>n.disabled=true);
-  try{const data=await work();if(dialog===d){dismiss(data);success?.(data);}}
-  catch(e){if(dialog===d)d.message.textContent=e.message||'Не удалось сохранить изменения.';}
+  try{
+   const data=await work();
+   if(dialog===d){
+    const onward=d.afterSave;d.afterSave=null;
+    dismiss(data);success?.(data);onward?.();
+   }
+  }
+  catch(e){if(dialog===d){d.afterSave=null;d.message.textContent=e.message||'Не удалось сохранить изменения.';}}
   finally{d.lock=false;controls.forEach(([n,disabled])=>n.disabled=disabled);}
  }
  function setDetail(){
@@ -97,7 +144,8 @@ export function clientPanel(env){
  }
  function reset(){
   generation++;stops.forEach(f=>f());stops=[];detailStop?.();detailStop=null;
-  if(dialog)dismiss(null);
+  if(leavePrompt){leavePrompt.close();leavePrompt=null;}
+  if(dialog)dismiss(null);env.editor.replaceChildren();
   profiles.clear();links.clear();search.value='';serverProfiles=serverLinks=false;
   current=null;tab='overview';stateFilter='completed';kindFilter='all';detailData=null;active=false;loadError='';pendingDb=false;
   host.replaceChildren();
@@ -165,16 +213,17 @@ export function clientPanel(env){
  }
  function profileEditor({existing=null,source=null,expected=null,showSaved=false}={}){
   const subject=existing?'Редактировать карточку':'Новая карточка клиента';
-  const d=modal(subject),form=el('form',null,'client-fields');
+  const d=modal(subject,!!existing&&!source),form=el('form',null,'client-fields');
   const name=input('text',existing?.name??source?.name??'',100),phone=input('tel',existing?.phone??source?.phone??'',32),birth=input('date',existing?.birth??'');
+  attachPhoneMask(phone);
   name.required=phone.required=true;birth.max=new Date().toISOString().slice(0,10);
   form.append(field('ФИО',name),field('Телефон',phone),field('Дата рождения (необязательно)',birth));
   const foot=el('div',null,'actions');const saveBtn=el('button',source?'Создать карточку и привязать':'Сохранить','');saveBtn.type='submit';
-  foot.append(btn(source?'Привязать позже':'Отмена',()=>dismiss(null)),saveBtn);form.append(foot);d.content.append(form);
+  foot.append(btn(source?'Привязать позже':'Отмена',()=>{if(d.inline)requestLeave(()=>{});else dismiss(null);}),saveBtn);form.append(foot);d.content.append(form);
   form.onsubmit=e=>{
    e.preventDefault();
    const data={name:clean(name.value,100),phone:clientPhone(phone.value),birth:birth.value};
-   if(data.name.length<2||!data.phone){d.message.textContent='Введите имя и полный номер телефона.';return;}
+   if(data.name.length<2||!validPhone(phone.value)||!data.phone){d.message.textContent='Введите имя и полный номер телефона.';return;}
    if(data.birth&&(!/^\d{4}-\d{2}-\d{2}$/.test(data.birth)||data.birth>birth.max)){d.message.textContent='Проверьте дату рождения.';return;}
    if(!usable()){d.message.textContent='Нет подтверждённого ответа Firebase. Попробуйте позже.';return;}
    const dup=[...profiles.values()].find(c=>c.id!==existing?.id&&c.phone===data.phone&&norm(c.name)===norm(data.name));
@@ -190,7 +239,7 @@ export function clientPanel(env){
     return id;
    },id=>{if(showSaved)view(id);else if(active)render();});
   };
-  name.focus();return d.result;
+  rememberForm(d,form);name.focus();return d.result;
  }
  function picker(source,change=false){
   if(!authenticated())return Promise.resolve(null);
@@ -203,7 +252,7 @@ export function clientPanel(env){
   const expected=linkId(source.kind,source.id);
   if(expected&&!change){view(expected);return Promise.resolve(expected);}
   const d=modal(change?'Изменить привязку':'Привязать к клиенту');
-  d.content.append(el('p',[source.name,source.phone].filter(Boolean).join(' · ')||'В записи нет контактов.'));
+  d.content.append(el('p',[source.name,source.phone?phoneLabel(source.phone):''].filter(Boolean).join(' · ')||'В записи нет контактов.'));
   if(source.kind==='certificates')d.content.append(el('p','Здесь привязывается покупатель. Получателя можно указать отдельно в записи на сеанс.','client-sub'));
   const candidatePhone=clientPhone(source.phone),txt=input('search','',100);txt.placeholder='Найти по ФИО или телефону';
   const results=el('div',null,'client-picker-well'),hint=el('p',null,'client-sub');
@@ -339,7 +388,7 @@ export function clientPanel(env){
   content.append(entries);return content;
  }
  function healthEdit(id,s){
-  const d=modal('Обновить сведения о здоровье'),form=el('form',null,'client-fields');
+  const d=modal('Обновить сведения о здоровье',true),form=el('form',null,'client-fields');
   const make=(name,prefix)=>{
    const status=el('select'),detail=area(s[prefix],1500);let base=s[prefix+'Status']||'unknown';
    for(const [key,text] of Object.entries(statuses))status.add(new Option(text,key));
@@ -353,7 +402,7 @@ export function clientPanel(env){
   };
   const [a,x]=make('Аллергические реакции','allergy'),[c,y]=make('Хронические заболевания','chronic');
   const foot=el('div',null,'actions'),save=el('button','Сохранить');save.type='submit';
-  foot.append(btn('Отмена',()=>dismiss(null)),save);form.append(foot);d.content.append(form);
+  foot.append(btn('Отмена',()=>requestLeave(()=>{})),save);form.append(foot);d.content.append(form);
   form.onsubmit=e=>{
    e.preventDefault();
    const value={allergyStatus:a.value,allergy:a.value==='reported'?clean(x.value,1500):'',chronicStatus:c.value,chronic:c.value==='reported'?clean(y.value,1500):''};
@@ -368,6 +417,7 @@ export function clientPanel(env){
     return true;
    });
   };
+  rememberForm(d,form);
  }
  function health(id){
   const wrap=el('div'),d=detailData;
@@ -385,10 +435,10 @@ export function clientPanel(env){
   return wrap;
  }
  function noteEdit(id,n){
-  const d=modal(n?'Редактировать заметку':'Новая заметка'),form=el('form',null,'client-fields'),text=area(n?.text,4000);
+  const d=modal(n?'Редактировать заметку':'Новая заметка',true),form=el('form',null,'client-fields'),text=area(n?.text,4000);
   text.required=true;form.append(field('Текст заметки',text));
   const foot=el('div',null,'actions'),save=el('button','Сохранить');save.type='submit';
-  foot.append(btn('Отмена',()=>dismiss(null)),save);form.append(foot);d.content.append(form);
+  foot.append(btn('Отмена',()=>requestLeave(()=>{})),save);form.append(foot);d.content.append(form);
   form.onsubmit=e=>{
    e.preventDefault();const value=clean(text.value,4000);
    if(!value){d.message.textContent='Введите текст заметки.';return;}
@@ -403,7 +453,7 @@ export function clientPanel(env){
     return true;
    });
   };
-  text.focus();
+  rememberForm(d,form);text.focus();
  }
  async function noteChange(id,n,cmd){
   if(pendingDb)return;
@@ -471,20 +521,21 @@ export function clientPanel(env){
    }
    host.append(list);return;
   }
-  host.append(btn('‹ Все клиенты',all));
+  host.append(btn('‹ Все клиенты',()=>requestLeave(all)));
   const panel=el('div',null,'client-profile-head'),who=el('div',null,'client-who'),nameBlock=el('div');
   const name=el('h2',p.name);name.tabIndex=-1;
   nameBlock.append(name,el('p',phoneLabel(p.phone)+(p.birth?' · Дата рождения: '+born(p.birth):''),'client-sub'));
   who.append(el('span',p.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'client-avatar'),nameBlock);
   const controls=el('div',null,'actions');const call=el('a','Позвонить','ghost');call.href='tel:'+p.phone;
-  controls.append(call,btn('Редактировать',()=>profileEditor({existing:p})),btn('Записать',()=>env.book(p),''));
+  controls.append(call,btn('Редактировать',()=>requestLeave(()=>profileEditor({existing:p}))),btn('Записать',()=>requestLeave(()=>env.book(p)),''));
   panel.append(who,controls);host.append(panel);
   const tabs=el('nav',null,'client-tabs');tabs.setAttribute('aria-label','Вкладки карточки клиента');
   for(const [key,label] of [['overview','Обзор'],['history','История'],['health','Здоровье'],['notes','Заметки']]){
-   const button=btn(label,()=>tabTo(key),key===tab?'ghost active':'ghost');
+   const button=btn(label,()=>{if(key!==tab)requestLeave(()=>tabTo(key));},key===tab?'ghost active':'ghost');
    if(key===tab)button.setAttribute('aria-current','page');tabs.append(button);
   }
   host.append(tabs);
+  if(dialog?.inline)return;
   if(tab==='health')host.append(health(p.id));
   else if(tab==='notes')host.append(notes(p.id,p));
   else{
@@ -495,5 +546,5 @@ export function clientPanel(env){
  }
  search.addEventListener('input',render);
  env.add.onclick=()=>profileEditor({showSaved:true});
- return {addControl,afterAction,linkId,start,reset,sections,render,view};
+ return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave};
 }
