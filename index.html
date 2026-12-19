@@ -38,9 +38,6 @@ section{padding:96px 0;position:relative}
 .az-gallery-link img{width:100%;height:100%;display:block;object-fit:cover;object-position:center 68%;transition:transform .28s ease}
 .az-gallery-tea img{object-position:center 88%}
 @media (hover:hover){.az-gallery-link:hover img{transform:scale(1.035)}}
-.az-gallery-card figcaption{min-height:74px;padding:11px 16px 13px;display:flex;flex-direction:column;justify-content:center}
-.az-gallery-card figcaption span{font-family:var(--serif);font-size:23px;color:var(--gold);line-height:1.15}
-.az-gallery-card figcaption small{color:var(--muted);font-size:12px;margin-top:4px}
 .az-gallery-dialog{position:fixed;inset:0;margin:auto;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--bg2);color:var(--text);overflow:auto;overscroll-behavior:contain;text-align:center}
 .az-gallery-dialog::backdrop{background:rgba(12,7,4,.88)}
 .az-gallery-dialog img{display:block;width:auto;height:auto;max-width:min(82vw,760px);max-height:70dvh;object-fit:contain;margin:9px auto;border-radius:8px}
@@ -48,7 +45,7 @@ section{padding:96px 0;position:relative}
 .az-gallery-dialog h3{font-size:22px;color:var(--gold);padding-left:4px}
 .az-gallery-dialog button{padding:4px 10px;min-height:40px;min-width:40px;border:1px solid var(--line);border-radius:8px}
 .az-gallery-controls{display:flex;justify-content:center;align-items:center;gap:12px}
-@media(max-width:670px){.az-gallery-grid{grid-template-columns:1fr;max-width:430px;margin:24px auto 0}.az-gallery-card figcaption{min-height:58px}}
+@media(max-width:670px){.az-gallery-grid{grid-template-columns:1fr;max-width:430px;margin:24px auto 0}}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -262,9 +259,9 @@ input.bad,select.bad{border-color:#e07a5f}
   <h2 class="sec-title gold">Галерея</h2>
   <p class="sec-sub">Кабинет и детали, которые создают атмосферу студии.</p>
   <div class="az-gallery-grid">
-<figure class="az-gallery-card az-gallery-massage"><a class="az-gallery-link" href="./gallery-massage.webp" aria-label="Открыть фото: Массаж в студии"><img src="./gallery-massage.webp" alt="Массажист у стола в кабинете Alzhelisa" width="1096" height="1436" loading="lazy" decoding="async"></a><figcaption><span>Массаж в студии</span><small>Иллюстрация сеанса</small></figcaption></figure>
-<figure class="az-gallery-card az-gallery-tea"><a class="az-gallery-link" href="./gallery-tea.webp" aria-label="Открыть фото: Чайная пауза"><img src="./gallery-tea.webp" alt="Чайный набор и бутоны роз на подносе" width="1152" height="1536" loading="lazy" decoding="async"></a><figcaption><span>Чайная пауза</span></figcaption></figure>
-<figure class="az-gallery-card az-gallery-studio"><a class="az-gallery-link" href="./gallery-studio.webp" aria-label="Открыть фото: Массажный кабинет"><img src="./gallery-studio.webp" alt="Массажный стол, мягкий свет и светлые шторы в кабинете" width="1096" height="1436" loading="lazy" decoding="async"></a><figcaption><span>Массажный кабинет</span></figcaption></figure>
+<figure class="az-gallery-card az-gallery-massage"><a class="az-gallery-link" href="./gallery-massage.webp" aria-label="Открыть фото: Массаж в студии" data-caption="Массаж в студии" title="Иллюстрация сеанса"><img src="./gallery-massage.webp" alt="Иллюстрация сеанса: массажист у стола в кабинете Alzhelisa" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
+<figure class="az-gallery-card az-gallery-tea"><a class="az-gallery-link" href="./gallery-tea.webp" aria-label="Открыть фото: Чайная пауза" data-caption="Чайная пауза"><img src="./gallery-tea.webp" alt="Чайный набор и бутоны роз на подносе" width="1152" height="1536" loading="lazy" decoding="async"></a></figure>
+<figure class="az-gallery-card az-gallery-studio"><a class="az-gallery-link" href="./gallery-studio.webp" aria-label="Открыть фото: Массажный кабинет" data-caption="Массажный кабинет"><img src="./gallery-studio.webp" alt="Массажный стол, мягкий свет и светлые шторы в кабинете" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
   </div>
   <dialog class="az-gallery-dialog" id="az-gallery-view" aria-labelledby="az-gallery-title">
    <header><h3 id="az-gallery-title"></h3><button type="button" data-close aria-label="Закрыть просмотр" autofocus>×</button></header>
@@ -666,7 +663,7 @@ $('#certForm').addEventListener('submit',async function(e){
   current=(index+links.length)%links.length;
   const link=links[current];
   full.alt=link.querySelector('img').alt;full.src=link.href;
-  modal.querySelector('h3').textContent=link.parentElement.querySelector('figcaption span').textContent;
+  modal.querySelector('h3').textContent=link.dataset.caption;
   modal.querySelector('[data-count]').textContent=(current+1)+' / '+links.length;
  }
  links.forEach((link,index)=>link.addEventListener('click',e=>{
