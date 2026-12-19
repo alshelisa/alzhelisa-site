@@ -82,6 +82,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
  .top button,.actions button,.group-toolbar button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
  .cal-grid button{min-height:44px}
 }
+  .cert-sessions{margin:14px 0;padding:12px;border:1px solid var(--gold2);border-radius:12px;overflow-wrap:anywhere}
+  .cert-sessions h4{margin:0 0 8px}
+  .cert-session{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-top:1px solid var(--gold2)}
+  .cert-session button{flex-shrink:0}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -202,7 +206,7 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking } from './booking.js';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook } from './booking.js?v=6.9';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -407,8 +411,8 @@ function startAdminData(){
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
-    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();refreshScheduleWarning();renderCalendars();renderNewRequests();
-  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
+    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();
+  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
@@ -426,16 +430,21 @@ function renderBookings(){
   if(!rows.length){const p=document.createElement('p');p.className='msg';p.textContent=bookings.length?'Нет записей по выбранным условиям.':'Записей пока нет.';$('bookingList').append(p);return;}
   const courseVisitLabels=courses.visitLabels();
   rows.forEach(b=>{
-    const el=document.createElement('article');el.className='box booking-card'+(b.courseId?' course-booking':'')+(b.status==='new'?' booking-new':'');
+    const el=document.createElement('article');el.className='box booking-card'+((b.courseId||b.certificateId)?' course-booking':'')+(b.status==='new'?' booking-new':'');
+    el.id='booking-'+b.id;
     const telephone=String(b.phone||'').replace(/[^+\d]/g,'');
     const status=STATUS[b.status]||'Неизвестно';
     el.innerHTML=`<div class="booking-head"><h3>${esc(b.name||'Клиент')}</h3><span class="badge ${esc(b.status)}">${esc(status)}</span></div>
       <p><a href="tel:${esc(telephone)}">${esc(b.phone||'—')}</a></p>
-      <p><strong>${esc(b.serviceName||'Услуга')}</strong> ${b.courseId?'<span class="course-badge">'+esc(courseVisitLabels.get(b.id)||'Сеанс курса')+'</span>':''}</p>
+      <p><strong>${esc(b.serviceName||'Услуга')}</strong> ${b.courseId?'<span class="course-badge">'+esc(courseVisitLabels.get(b.id)||'Сеанс курса')+'</span>':b.certificateId?'<span class="course-badge">По сертификату</span>':''}</p>
       <p>${esc(displayDate(b.day))} · ${esc(slotText(b.startSlot))} · ${esc(b.duration)} мин · ${b.courseId?'Входит в курс':esc(Number(b.price).toLocaleString('ru-RU'))+' ₽'}</p>
       ${b.note?'<p class="msg">Пожелания: '+esc(b.note)+'</p>':''}
       <div class="actions"></div>`;
     const actions=el.querySelector('.actions');
+    if(b.certificateId){
+      const line=document.createElement('p');line.className='msg';line.textContent='Сертификат № '+certificateNumber(b.certificateId);actions.before(line);
+      linkButton(actions,'Открыть сертификат',()=>openCertificate(b.certificateId));
+    }
     const add=(action,title,cls='ghost')=>{
       const btn=document.createElement('button');btn.type='button';btn.className=cls;btn.textContent=title;btn.disabled=busyActions.has(b.id);
       btn.addEventListener('click',async()=>{
@@ -450,13 +459,17 @@ function renderBookings(){
     };
     if(b.status==='new')add('confirmed','Подтвердить');
     if(['new','confirmed'].includes(b.status)){add('completed','Отметить выполненной');add('cancelled','Отменить','danger');}
-    if(b.status==='cancelled'&&(!b.courseId||!courses.isClosed(b.courseId))){
+    if(b.status==='cancelled'&&(!b.courseId||!courses.isClosed(b.courseId))&&(!b.certificateId||certificateCanBook(certOrders.find(c=>c.id===b.certificateId)))){
       const restore=document.createElement('button');restore.type='button';restore.textContent='Восстановить';restore.disabled=busyActions.has(b.id);
       restore.onclick=async()=>{if(!confirm('Восстановить запись на исходное время?'))return;busyActions.add(b.id);renderBookings();
-       try{await moveBooking(b.id,b.day,b.startSlot,true);bookingMessage('Запись восстановлена ✓');}catch(e){bookingMessage(e.message,true);}finally{busyActions.delete(b.id);renderBookings();}};actions.append(restore);
+       try{
+        try{await moveBooking(b.id,b.day,b.startSlot,true);}
+        catch(e){if(!e.certificateWarning)throw e;if(!confirm(warningText(e.certificateWarning)+' Восстановить всё равно?'))return;await moveBooking(b.id,b.day,b.startSlot,true,e.certificateWarning.excess);}
+        bookingMessage('Запись восстановлена ✓');
+       }catch(e){bookingMessage(e.certificateWarning?warningText(e.certificateWarning)+' Проверьте остаток и повторите.':e.message,true);}finally{busyActions.delete(b.id);renderBookings();}};actions.append(restore);
     }
     if(['new','confirmed'].includes(b.status)){const move=document.createElement('button');move.type='button';move.className='ghost';move.textContent='Перенести';move.onclick=()=>openMove(b);actions.append(move);}
-    if(!b.courseId)add('delete','Удалить','danger');$('bookingList').append(el);
+    if(!b.courseId&&!b.certificateId)add('delete','Удалить','danger');$('bookingList').append(el);
   });
 }
 $('bookingSearch').addEventListener('input',renderBookings);
@@ -761,7 +774,7 @@ function openMove(b){
 let manualDialog=null, manualStops=[], manualRefresh=null;
 function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
 $('addBooking').onclick=()=>openManual(null);
-async function openManual(course){
+async function openManual(course,certificate=null){
  if(manualDialog)return;
  const button=$('addBooking');button.disabled=true;
  try{
@@ -776,10 +789,28 @@ async function openManual(course){
   const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('[type=button]');
   service.add(new Option('Выберите услугу',''));items.forEach(s=>service.add(new Option(s.name+' · '+s.duration+' мин',s.id)));
   date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
+  const priceLine=document.createElement('p');priceLine.className='msg';
+  const warning=document.createElement('p');warning.setAttribute('role','alert');warning.className='msg err';warning.hidden=true;
+  let approved=null;
+  const abandon=()=>{approved=null;warning.hidden=true;submit.textContent=certificate?'Назначить':'Добавить';};
+  if(certificate){
+    dialog.querySelector('h2').textContent='Назначить сеанс по сертификату';
+    dialog.querySelector('h2').after(priceLine);
+    msg.after(warning);submit.textContent='Назначить';
+    client.value=(certificate.recipient||'').trim()||certificate.from;
+    phone.value=certificate.phone;date.value=dateText(today());
+    form.addEventListener('input',abandon);
+  }
   if(course){dialog.querySelector('h2').textContent='Назначить сеанс курса';service.value=course.serviceId;service.disabled=true;client.value=course.name;phone.value=course.phone;client.readOnly=phone.readOnly=true;date.max=dateText(Math.min(today()+365,course.expiresDay));date.value=dateText(today());}
   let occupied={},generation=0,failed=false,saving=false;
   function render(){const old=slot.value,d=parseDay(date.value),svc=items.find(s=>s.id===service.value);slot.replaceChildren(new Option('Выберите время',''));submit.disabled=true;slot.disabled=true;
    if(saving)return;
+   if(certificate){
+    const live=certOrders.find(c=>c.id===certificate.id);
+    if(!certificateCanBook(live)){msg.textContent='Сертификат недоступен для назначения.';return;}
+    const balance=certificateBalance(live).remaining;
+    priceLine.textContent='№ '+certificateNumber(live.id)+' · '+(balance<0?'Превышение '+rub(-balance):'Остаток '+rub(balance))+(svc?' · Стоимость '+rub(Math.round(svc.price*100)):'');
+   }
    if(!scheduleReady||!schedule||failed){msg.textContent='Не удалось проверить расписание или занятость.';return;}
    if(!svc){msg.textContent='Выберите услугу.';return;}
    if(!occupied[d]||!occupied[d+1]){msg.textContent='Проверяем свободное время…';return;}
@@ -790,15 +821,21 @@ async function openManual(course){
   manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{submit.disabled=saving||!slot.value;};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
   form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value)return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
    const svc=items.find(s=>s.id===service.value);if(!svc)return;
-   const input={...(course?{courseId:course.id}:{}),serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
+   const input={...(course?{courseId:course.id}:{}),...(certificate?{certificateId:certificate.id,approvedCertificateExcess:approved}:{}),serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
    saving=true;Array.from(form.elements).forEach(el=>el.disabled=true);msg.textContent='Сохраняем запись…';
-   let id;try{id=await createBooking(input);}catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);if(course)service.disabled=true;render();msg.textContent=err.message;return;}
+   let id;try{id=await createBooking(input);}catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);if(course)service.disabled=true;render();
+    if(certificate&&err.certificateWarning){
+     approved=err.certificateWarning.excess;warning.hidden=false;warning.textContent=warningText(err.certificateWarning);submit.textContent='Назначить всё равно';submit.focus();
+    }else{abandon();if(course)submit.textContent='Добавить';msg.textContent=err.message;}
+    return;
+   }
+   if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';return;}
    if(course){closeManual();return;}
    try{await changeBooking(id,'confirmed');closeManual();bookingMessage('Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
    bookingDate=null;$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
   };
   document.body.append(dialog);dialog.showModal();watch();
- }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}
+ }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else if(certificate)$('certMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}
 };
 
 /* ---------- контакты, о студии, сертификаты ---------- */
@@ -837,7 +874,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;if(key==='contacts'){certContact=null;renderCerts();}$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderNewRequests();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderNewRequests();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};
@@ -857,6 +894,54 @@ function certificateContacts(value){
 function contactsReady(contact){return !!contact&&contact.phone.replace(/\D/g,'').length>=10&&!!contact.address;}
 const certificateNumber=id=>'AZ-'+id;
 const certificatePaid=c=>typeof c?.paidAt?.toMillis==='function';
+const rub=cents=>(cents/100).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
+function warningText({remaining,cost,excess}){
+ return (remaining>=0?'Остаток '+rub(remaining):'Остаток 0 ₽, уже превышено на '+rub(-remaining))+'. Стоимость сеанса '+rub(cost)+'. После назначения превышение составит '+rub(excess)+'.';
+}
+function linkButton(host,label,handler){
+ const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=label;b.onclick=handler;host.append(b);return b;
+}
+function openCertificate(id){
+ $('certFilter').value='all';$('certSearch').value=certificateNumber(id);showSection('certificates');renderCerts();
+ $('certList').firstElementChild?.scrollIntoView({block:'start'});
+}
+function openCertificateBooking(b){
+ showSection('bookings');bookingDate=b.day;bookingMonth=monthOf(b.day);$('bookingFilter').value='all';$('bookingSearch').value='';
+ renderBookings();renderCalendars();document.getElementById('booking-'+b.id)?.scrollIntoView({block:'center'});
+}
+function renderCertificateVisits(card,c){
+ if(!certificatePaid(c)&&!c.sessionCount)return;
+ const {used,remaining}=certificateBalance(c);
+ const box=document.createElement('section');box.className='cert-sessions';
+ const title=document.createElement('h4');title.textContent='Сеансы по сертификату';
+ const spend=document.createElement('p');spend.textContent='Использовано: '+rub(used)+' · Остаток: '+rub(Math.max(0,remaining));
+ box.append(title,spend);
+ if(remaining<0){const over=document.createElement('p');over.className='msg err';over.textContent='Превышение: '+rub(-remaining);box.append(over);}
+ const rows=bookings.filter(b=>b.certificateId===c.id).sort((a,b)=>a.day-b.day||a.startSlot-b.startSlot);
+ if(!rows.length){
+  const hint=document.createElement('p');hint.className='msg';hint.textContent=!bookingReady?'Список сеансов пока недоступен.':'Сеансов пока нет.';box.append(hint);
+ }
+ for(const b of rows){
+  const row=document.createElement('div');row.className='cert-session';
+  const label=document.createElement('span');label.textContent=[displayDate(b.day)+' в '+slotText(b.startSlot),b.serviceName,rub(b.certificateCostCents),STATUS[b.status]||b.status].join(' · ');row.append(label);
+  linkButton(row,'В календаре',()=>openCertificateBooking(b));box.append(row);
+ }
+ card.querySelector('.actions').before(box);
+}
+async function editCertificateStatus(id,status){
+ const ref=doc(db,'certificates',id);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);if(!snap.exists())throw Error('Заказ не найден.');
+  const c=snap.data();
+  if(status==='delete'){
+   if(c.sessionCount>0)throw Error('Нельзя удалить сертификат с историей сеансов.');
+   tx.delete(ref);return;
+  }
+  if(!['new','confirmed'].includes(c.status))throw Error('Статус сертификата изменился.');
+  if(['completed','cancelled'].includes(status)&&c.sessionPlanned>0)throw Error('Сначала завершите или отмените назначенные сеансы.');
+  tx.update(ref,{status,updatedAt:serverTimestamp()});
+ });
+}
 function certificateData(c){
  const contact=certificatePaid(c)?certificateContacts(c.issuedContact):certificateContacts(certContact);
  return {amount:c.amount,recipient:c.recipient||'',wish:c.wish||'',phone:contact.phone,address:contact.address,number:certificateNumber(c.id)};
@@ -877,6 +962,7 @@ async function payCertificate(id){
 }
 function addCertificateControls(card,c){
  const data=certificateData(c),paid=certificatePaid(c),cancelled=c.status==='cancelled';
+ renderCertificateVisits(card,c);
  const line=document.createElement('p');line.className='msg';
  line.textContent='№ '+data.number+' · '+(cancelled?'Отменён':paid?'Оплата подтверждена':'Оплата не подтверждена');
  const actions=card.querySelector('.actions');
@@ -893,6 +979,7 @@ function addCertificateControls(card,c){
    finally{certBusy.delete(c.id);renderCerts();}
   };
  }
+ if(certificateCanBook(c))button('Назначить сеанс',()=>openManual(null,c));
  if(!paid&&!cancelled){
   const pay=withBusy(()=>payCertificate(c.id),'Оплата подтверждена. Можно скачать PDF.');
   button('Подтвердить оплату',()=>{if(confirm('Оплата действительно получена? После подтверждения можно будет выдать сертификат.'))pay();});
@@ -942,7 +1029,7 @@ function renderCerts(){
  for(const c of rows){
   const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');
   el.innerHTML=`<div class="booking-head"><h3>${esc(c.from)}</h3><span class="badge ${esc(c.status)}">${esc(STATUS[c.status]||c.status)}</span></div><p><a href="tel:${esc(String(c.phone).replace(/[^+\d]/g,''))}">${esc(c.phone)}</a></p><p><strong>${esc(Number(c.amount).toLocaleString('ru-RU'))} ₽</strong></p><p>Получатель: ${esc(c.recipient||'—')}</p><p class="cert-wish">Пожелание: ${esc(c.wish||'—')}</p><p class="msg">${c.createdAt?.toDate?esc(c.createdAt.toDate().toLocaleString('ru-RU')):''}</p><div class="actions"></div>`;
-  const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{if(['delete','cancelled'].includes(status)&&!confirm(label+' заказ?'))return;certBusy.add(c.id);renderCerts();try{const r=doc(db,'certificates',c.id);if(status==='delete')await deleteDoc(r);else await updateDoc(r,{status,updatedAt:serverTimestamp()});$('certMsg').textContent='Сохранено ✓';}catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}};el.querySelector('.actions').append(btn);};
+  const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{if(['delete','cancelled'].includes(status)&&!confirm(label+' заказ?'))return;certBusy.add(c.id);renderCerts();try{await editCertificateStatus(c.id,status);$('certMsg').textContent='Сохранено ✓';}catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}};el.querySelector('.actions').append(btn);};
   if(c.status==='new')add('confirmed','Подтвердить');if(['new','confirmed'].includes(c.status)){add('completed','Выполнен');add('cancelled','Отменить');}add('delete','Удалить');addCertificateControls(el,c);host.append(el);
  }
 }

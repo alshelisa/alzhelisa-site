@@ -122,12 +122,36 @@ export function watchBusy(day,onValue,onError) {
     try{onValue(readBusy(s));}catch(e){onError(e);}
   },onError);
 }
+export const toCertificateCents=price=>Math.round(price*100);
+export function certificateBalance(c){
+  const used=c.sessionUsedCents??0,nominal=toCertificateCents(c.amount);
+  return {used,remaining:nominal-used};
+}
+export function certificateCanBook(c){
+  return !!c && c.status==='confirmed' && typeof c.paidAt?.toMillis==='function';
+}
+function certificateSpend(c,cost,approved){
+  if(!certificateCanBook(c))throw Error('Можно назначать сеансы только по действующему оплаченному сертификату.');
+  if(!Number.isSafeInteger(cost)||cost<0)throw Error('Некорректная стоимость сеанса.');
+  const {used,remaining}=certificateBalance(c);
+  if(!Number.isSafeInteger(used+cost)||used<0||!Number.isSafeInteger(remaining))throw Error('Некорректный остаток сертификата.');
+  if(cost>Math.max(remaining,0)&&!(Number.isSafeInteger(approved)&&Math.max(0,cost-remaining)<=approved)){
+    const err=Error('Стоимость сеанса превышает остаток сертификата.');
+    err.certificateWarning={remaining,cost,excess:Math.max(0,cost-remaining)};
+    throw err;
+  }
+  return used+cost;
+}
+
 export async function createBooking(input) {
+  if(input.courseId&&input.certificateId)throw Error('Выберите один способ записи.');
   const booking=doc(collection(db,'bookings'));
   return runTransaction(db,async tx=>{
     const scheduleSnap=await tx.get(doc(db,'settings','schedule'));
     const cr=input.courseId?doc(db,'courses',input.courseId):null;
-    const serviceSnap=await tx.get(cr||doc(db,'services',input.serviceId));
+    const certRef=input.certificateId?doc(db,'certificates',input.certificateId):null;
+    const [serviceSnap,certSnap]=await Promise.all([tx.get(cr||doc(db,'services',input.serviceId)),certRef?tx.get(certRef):null]);
+    const cert=certSnap?.data();
     if(!scheduleSnap.exists())throw Error('Расписание ещё не настроено.');
     if(!serviceSnap.exists())throw Error('Услуга больше недоступна.');
     const schedule=compileSchedule(scheduleSnap.data()), raw=serviceSnap.data();
@@ -145,6 +169,8 @@ export async function createBooking(input) {
     const data={serviceId:input.serviceId,serviceName:service.name,duration,price:service.price,
       day,startSlot:slot,slotCount:count,utcOffsetMinutes:schedule.utcOffsetMinutes,
       name,phone,note,status:'new',createdAt:serverTimestamp()};
+    const cost=certRef?toCertificateCents(service.price):0;
+    const used=certRef?certificateSpend(cert,cost,input.approvedCertificateExcess):0;
     const parts=portions(day,slot,count);
     const refs=parts.map(p=>doc(db,'busy',String(p.day)));
     const snapshots=await Promise.all(refs.map(ref=>tx.get(ref)));
@@ -154,6 +180,10 @@ export async function createBooking(input) {
       slots.fill(booking.id,p.start,p.end);return slots;
     });
     if(cr){data.courseId=input.courseId;data.status='confirmed';data.price=0;tx.update(cr,{planned:raw.planned+1});}
+    if(certRef){
+      data.certificateId=input.certificateId;data.certificateCostCents=cost;data.status='confirmed';
+      tx.update(certRef,{sessionUsedCents:used,sessionPlanned:(cert.sessionPlanned??0)+1,sessionCount:(cert.sessionCount??0)+1});
+    }
     tx.set(booking,data);
     refs.forEach((ref,i)=>tx.set(ref,{slots:updated[i],lastBookingId:booking.id}));
     return booking.id;
@@ -168,10 +198,17 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
     if(onlyNew&&(b.status!=='new'||b.courseId))throw Error('Эта заявка уже обработана.');
     const cr=b.courseId?doc(db,'courses',b.courseId):null;
     const c=cr?(await tx.get(cr)).data():null;
+    const certRef=b.certificateId?doc(db,'certificates',b.certificateId):null;
+    const cert=certRef?(await tx.get(certRef)).data():null;
+    if(certRef){
+      if(action==='delete')throw Error('Сеансы по сертификату сохраняются в истории.');
+      if(!cert||!certificateCanBook(cert)||b.status!=='confirmed'||!(cert.sessionPlanned>0)||!(cert.sessionUsedCents>=b.certificateCostCents))throw Error('Состояние сеанса или сертификата изменилось.');
+    }
     if(cr){if(!c)throw Error('Курс не найден.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
     if(action==='confirmed'||action==='completed'){
       if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
       if(cr&&action==='completed')tx.update(cr,{planned:c.planned-1,completed:c.completed+1});
+      if(certRef&&action==='completed')tx.update(certRef,{sessionPlanned:cert.sessionPlanned-1});
       tx.update(ref,{status:action});return;
     }
     if(action!=='cancelled'&&action!=='delete')throw Error('Неизвестное действие.');
@@ -186,13 +223,14 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
       if(changed)tx.set(refs[i],{slots,lastBookingId:''});
     });
     if(cr)tx.update(cr,{planned:c.planned-1});
+    if(certRef)tx.update(certRef,{sessionPlanned:cert.sessionPlanned-1,sessionUsedCents:cert.sessionUsedCents-b.certificateCostCents});
     if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled',previousStatus:b.status});
   });
 }
 
 // Перенос и восстановление: читаем все затронутые дни до первой записи,
 // освобождаем только слоты этой заявки, затем резервируем новое время.
-export async function moveBooking(id,day,slot,restore=false){
+export async function moveBooking(id,day,slot,restore=false,approvedCertificateExcess=null){
   const ref=doc(db,'bookings',id);
   return runTransaction(db,async tx=>{
     const [bs,ss]=await Promise.all([tx.get(ref),tx.get(doc(db,'settings','schedule'))]);
@@ -204,6 +242,10 @@ export async function moveBooking(id,day,slot,restore=false){
     if(day<now.day||day>now.day+365||(day===now.day&&slot*30<=now.minute)||!fitsSchedule(cfg,day,slot,b.duration))throw Error('Это время недоступно по расписанию.');
     const cr=b.courseId?doc(db,'courses',b.courseId):null, c=cr?(await tx.get(cr)).data():null;
     if(cr){if(!c)throw Error('Курс не найден.');checkDay(c,day,now.day,restore);}
+    const certRef=b.certificateId?doc(db,'certificates',b.certificateId):null;
+    const cert=certRef?(await tx.get(certRef)).data():null;
+    if(certRef&&!certificateCanBook(cert))throw Error('Сертификат не действует.');
+    const used=certRef&&restore?certificateSpend(cert,b.certificateCostCents,approvedCertificateExcess):0;
     const old=portions(b.day,b.startSlot,b.slotCount),count=blockCount(b.duration),next=portions(day,slot,count);
     const dates=[...new Set([...old,...next].map(p=>p.day))];
     const refs=dates.map(d=>doc(db,'busy',String(d)));
@@ -216,6 +258,7 @@ export async function moveBooking(id,day,slot,restore=false){
     }
     refs.forEach((r,i)=>tx.set(r,{slots:map[dates[i]],lastBookingId:id}));
     if(cr&&restore)tx.update(cr,{planned:c.planned+1});
+    if(certRef&&restore)tx.update(certRef,{sessionUsedCents:used,sessionPlanned:cert.sessionPlanned+1});
     const status=restore?(b.previousStatus==='confirmed'?'confirmed':'new'):b.status;
     tx.update(ref,{day,startSlot:slot,slotCount:count,utcOffsetMinutes:cfg.utcOffsetMinutes,status,updatedAt:serverTimestamp()});
   });
