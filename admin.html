@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Управление — Alzhelisa</title>
+<link rel="stylesheet" href="./clients.css?v=6.22">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -146,6 +147,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
    <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="true">Записи <span id="newCount" class="badge new hidden">0</span></button>
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
+   <button id="clientsTab" type="button" aria-controls="clientsPanel" aria-pressed="false">Клиенты</button>
    <button id="scheduleTab" type="button" aria-controls="schedulePanel" aria-pressed="false">Расписание</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
@@ -234,6 +236,13 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div class="booking-tools"><label>Поиск<input id="certSearch" type="search" placeholder="Имя, телефон или № сертификата"></label><label>Статус<select id="certFilter"><option value="all">Все</option><option value="new">Новые</option><option value="confirmed">Подтверждённые</option><option value="completed">Выполненные</option><option value="cancelled">Отменённые</option></select></label></div>
    <p id="certMsg" class="msg" role="status"></p><div id="certList"></div>
   </section>
+  <section id="clientsPanel" class="hidden" aria-label="Клиенты">
+   <div id="clientTools">
+    <div class="top"><h2 class="section-title">Клиенты</h2><button id="clientAdd" type="button">+ Добавить клиента</button></div>
+    <label>Поиск по ФИО или телефону<input id="clientSearch" type="search" placeholder="Например, Иванова или +7 900…"></label>
+   </div>
+   <div id="clientContent"></div>
+  </section>
   <section id="aboutPanel" class="hidden"><h2 class="section-title">О студии</h2><form id="aboutForm" class="box editor-form">
    <label>Заголовок<input id="aboutTitle" required maxlength="100"></label><label>Описание<textarea id="aboutDescription" rows="5" maxlength="2500"></textarea></label>
    <label>Преимущества (каждое с новой строки)<textarea id="aboutBenefits" rows="5" maxlength="2000"></textarea></label>
@@ -245,7 +254,8 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </div>
 
 <script type="module">
-import {coursePanel} from './course-ui.js?v=6.12';
+import {coursePanel} from './course-ui.js?v=6.22';
+import {clientPanel,clientPhone} from './clients.js?v=6.22';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -269,16 +279,36 @@ function showSection(section) {
   if(section==='bookings')toggleRequests(false);
   if(section==='courses')courses.showList();
   if(section==='certificates')prepareCertificatePreview();
-  for(const key of ['services','bookings','schedule','courses','contacts','certificates','about']){
+  for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients']){
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
+  clients.sections(section==='clients');
 }
-for(const key of ['services','bookings','schedule','courses','contacts','certificates','about'])$(key+'Tab').addEventListener('click',()=>showSection(key));
+for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients'])$(key+'Tab').addEventListener('click',()=>showSection(key));
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
-const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();}});
+const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();}});
+const clients=clientPanel({
+ host:$('clientContent'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
+ authorized:()=>auth.currentUser?.email==='admin@alzhelisa.ru',
+ show:()=>showSection('clients'),
+ records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
+ onLinks:()=>{renderBookings();renderNewRequests();renderCerts();courses.render();},
+ sourcesPending:()=>Object.values(queueSources).some(state=>state!=='ready'),
+ openRecord:(kind,data)=>{
+  if(kind==='bookings')openCertificateBooking(data);
+  else if(kind==='certificates')openCertificate(data.id);
+  else{showSection('courses');courses.open(data.id);}
+ },
+ book:p=>{showSection('bookings');openManual(null,null,null,p);},
+ linkWarning:msg=>alert(msg),
+ visitLabels:()=>courses.visitLabels(),certNumber:c=>certificateNumber(c),balance:certificateBalance,
+ now:()=>localNow(schedule?.utcOffsetMinutes??300), step:STEP, date:displayDate,
+ dayOf:t=>t>0?Math.floor((t+(schedule?.utcOffsetMinutes??300)*60000)/86400000):null,
+ minuteOf:t=>t>0?Math.floor((t+(schedule?.utcOffsetMinutes??300)*60000)%86400000/60000):null
+});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -296,13 +326,13 @@ $('outBtn').addEventListener('click', () => signOut(auth));
 onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
-  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();
+  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();clients.reset();
   for(const key of Object.keys(queueSources))queueSources[key]='loading';
   queueBusy.clear();$('orphanMsg').textContent='';$('orphanBookings').open=false;$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
   if (user) {
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    startAdminData();startExtra();courses.start();
+    startAdminData();startExtra();courses.start();clients.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
@@ -445,7 +475,7 @@ function startAdminData(){
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
-    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();
+    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();clients.render();
   },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
@@ -516,6 +546,7 @@ function renderBookings(){
     if((b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&c.deletePhase))){
      el.append(Object.assign(document.createElement('p'),{className:'msg',textContent:'Сеанс удаляется вместе с карточкой.'}));$('bookingList').append(el);return;
     }
+    clients.addControl(actions,'bookings',b);
     const add=(action,title,cls='ghost')=>{
       const btn=document.createElement('button');btn.type='button';btn.className=cls;btn.textContent=title;btn.disabled=busyActions.has(b.id);
       btn.addEventListener('click',async()=>{
@@ -523,7 +554,7 @@ function renderBookings(){
         if(action==='delete'&&!confirm(b.courseId||b.certificateId?'Удалить только этот сеанс? Карточка курса или сертификата останется.':'Удалить запись? Это освободит её время.'))return;
         if(action==='cancelled'&&!confirm('Отменить запись и освободить время?'))return;
         busyActions.add(b.id);renderBookings();
-        try{await changeBooking(b.id,action);bookingMessage('Изменения сохранены ✓');}
+        try{await changeBooking(b.id,action);bookingMessage('Изменения сохранены ✓');if(action==='confirmed')void clients.afterAction('bookings',b.id,b.name,b.phone);}
         catch(err){bookingMessage('Не удалось изменить запись: '+err.message,true);}
         finally{busyActions.delete(b.id);renderBookings();}
       });actions.append(btn);
@@ -603,6 +634,7 @@ function renderNewRequests(){
   ${created?'<p class="msg">Заявка получена: '+esc(created.toLocaleString('ru-RU'))+'</p>':''}
   <div class="actions">${phone?'<a href="tel:'+esc(phone)+'">Позвонить: '+esc(d.phone)+'</a>':''}</div>`;
   const actions=card.querySelector('.actions');
+  clients.addControl(actions,kind,d);
   for(const remove of [false,true]){
    const button=document.createElement('button');button.type='button';button.className=remove?'danger':'ghost';
    button.textContent=remove?'Удалить':'Подтвердить';button.disabled=queueBusy.has(key)||queueSources[kind]!=='ready';
@@ -617,6 +649,7 @@ function renderNewRequests(){
      }else if(kind==='courses')await acceptCourse(d.id);
      else await acceptNewCertificate(d.id);
      requestMessage(remove?'Заявка удалена.':kind==='courses'?'Заявка подтверждена. Оплату можно подтвердить отдельно в «Курсах».':'Заявка подтверждена.');
+     if(!remove)void clients.afterAction(kind,d.id,kind==='certificates'?d.from:d.name,d.phone);
     }catch(e){requestMessage('Не удалось обработать заявку: '+e.message,true);}
     finally{queueBusy.delete(key);renderNewRequests();}
    };
@@ -974,7 +1007,7 @@ function openMove(b){
 let manualDialog=null, manualStops=[], manualRefresh=null;
 function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
 $('addBooking').onclick=()=>openManual(null);
-async function openManual(course,certificate=null,preferred=null){
+async function openManual(course,certificate=null,preferred=null,knownClient=null){
  const button=$('addBooking');if(manualDialog||button.disabled)return;button.disabled=true;
  try{
   const snap=course?null:await getDocs(collection(db,'services'));
@@ -988,6 +1021,7 @@ async function openManual(course,certificate=null,preferred=null){
   const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('[type=button]');
   service.add(new Option('Выберите услугу',''));items.forEach(s=>service.add(new Option(s.name+' · '+s.duration+' мин',s.id)));
   date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),preferred?.day??bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
+  if(knownClient){client.value=knownClient.name;phone.value=formatPhone(knownClient.phone);}
   const priceLine=document.createElement('p');priceLine.className='msg';
   const warning=document.createElement('p');warning.setAttribute('role','alert');warning.className='msg err';warning.hidden=true;
   const dayWarning=document.createElement('p');dayWarning.className='msg err';dayWarning.hidden=true;
@@ -1043,10 +1077,12 @@ async function openManual(course,certificate=null,preferred=null){
     }else{abandon();if(course)submit.textContent='Добавить';msg.textContent=err.message;}
     return;
    }
-   if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';return;}
-   if(course){closeManual();return;}
+   if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';void clients.afterAction('bookings',id,input.name,input.phone);return;}
+   if(course){closeManual();void clients.afterAction('bookings',id,input.name,input.phone,clients.linkId('courses',course.id));return;}
    try{if(!offDay)await changeBooking(id,'confirmed');closeManual();bookingMessage(offDay?'Запись в нерабочий день добавлена и подтверждена ✓':'Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
    bookingDate=preferred||offDay?input.day:null;if(bookingDate!==null)bookingMonth=monthOf(bookingDate);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
+   const match=knownClient&&clientPhone(input.phone)===knownClient.phone&&input.name.trim()===knownClient.name;
+   void clients.afterAction('bookings',id,input.name,input.phone,match?knownClient.id:null);
   };
   document.body.append(dialog);dialog.showModal();watch();
  }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else if(certificate)$('certMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}
@@ -1089,7 +1125,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;if(key==='contacts'){certContact=null;renderCerts();}$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();clients.render();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};
@@ -1141,6 +1177,7 @@ function renderCertificateVisits(card,c){
   const row=document.createElement('div');row.className='cert-session';
   const label=document.createElement('span');label.textContent=[displayDate(b.day)+' в '+slotText(b.startSlot),b.serviceName,rub(b.certificateCostCents),STATUS[b.status]||b.status].join(' · ');row.append(label);
   linkButton(row,'В календаре',()=>openCertificateBooking(b));
+  if(!c.deletePhase)clients.addControl(row,'bookings',b);
   const del=linkButton(row,'Удалить сеанс',async()=>{
    if(busyActions.has(b.id)||!confirm('Удалить только этот сеанс? Сертификат останется.'))return;
    busyActions.add(b.id);renderCerts();
@@ -1212,6 +1249,7 @@ function addCertificateControls(card,c){
  line.textContent=(data.number?'№ '+data.number+' · ':'')+(cancelled?'Отменён':paid?'Оплата подтверждена':'Оплата не подтверждена');
  const actions=card.querySelector('.actions');
  actions.before(line);
+ clients.addControl(actions,'certificates',c);
  const button=(label,handler)=>{
   const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=label;b.disabled=certBusy.has(c.id);
   b.onclick=handler;actions.prepend(b);return b;
@@ -1314,7 +1352,7 @@ function renderCerts(){
    certBusy.add(c.id);renderCerts();
    try{
     if(status==='delete'){if(await deleteBookingGroup('certificates',c.id,{approve:message=>confirm(message)}))$('certMsg').textContent='Сертификат и его сеансы удалены ✓';}
-    else {await editCertificateStatus(c.id,status);$('certMsg').textContent='Сохранено ✓';}
+    else {await editCertificateStatus(c.id,status);$('certMsg').textContent='Сохранено ✓';if(status==='confirmed')void clients.afterAction('certificates',c.id,c.from,c.phone);}
    }catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}
   };el.querySelector('.actions').append(btn);};
   if(c.deletePhase){
