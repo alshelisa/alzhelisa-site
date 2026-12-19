@@ -79,8 +79,8 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
     <li><a href="#contacts" data-s="contacts">Контакты</a></li>
    </ul>
   </nav>
-  <button class="btn book-top" data-book>
-   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0c27a" stroke-width="1.4"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Записаться</span>
+  <button class="btn book-top" data-book aria-label="Записаться к нам">
+   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f0c27a" stroke-width="1.4"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Записаться к нам</span>
   </button>
   <button class="burger" id="burger" aria-label="Меню" aria-expanded="false"><span></span></button>
  </div>
@@ -167,7 +167,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
     <li>Натуральные масла и косметика, чистое бельё и тёплые полотенца</li>
     <li>Всегда только женщины — и мастера, и гости</li>
    </ul>
-   <button class="btn" data-book>Записаться на сеанс</button>
+   <button class="btn" data-book>Записаться к нам</button>
   </div>
   <div class="facts" id="about-facts" aria-label="Студия в цифрах">
    <div class="fact"><b class="gold" >5</b><span>лет заботы</span></div>
@@ -202,7 +202,8 @@ select option{background:#1c110a}
 input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(240,194,122,.15)}
 input.bad,select.bad{border-color:#e07a5f}
 .err{color:#f0a08a;font-size:12.5px;min-height:0;display:none}
-label.has-err .err{display:block}
+.has-err>.err{display:block}
+.time-mobile.bad{outline:1px solid #e07a5f;outline-offset:3px;border-radius:10px}
 .order-price{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:rgba(255,226,170,.06);font-size:14px;color:var(--text)}
 .order-price output{color:var(--gold);font-size:16px;font-weight:600}
 .amounts{display:flex;gap:10px;flex-wrap:wrap}
@@ -232,8 +233,8 @@ label.has-err .err{display:block}
     <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">5 000 ₽</output></p>
     <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
     <label>Пожелание<textarea id="c-wish" maxlength="300" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
-    <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name"><span class="err">Укажите ваше имя</span></label>
-    <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel"><span class="err">Введите телефон полностью: +7-917-753-43-91</span></label>
+    <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name" required aria-describedby="c-from-error"><span class="err" id="c-from-error">Укажите имя (не менее двух символов)</span></label>
+    <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel" required aria-describedby="c-phone-error"><span class="err" id="c-phone-error">Введите полный номер телефона: +7-XXX-XXX-XX-XX</span></label>
     <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
    </form>
   </div>
@@ -269,7 +270,7 @@ label.has-err .err{display:block}
    <div class="cc"><small>Телефон</small><b id="v-phone">Уточняется</b><a id="phone-link" class="btn sm ghost hide" href="#">Позвонить</a></div>
    <div class="cc"><small>Адрес</small><b id="v-addr">Уточняется</b><button id="address-copy" class="btn sm ghost hide" data-copy="#v-addr">Скопировать адрес</button><a id="map-link" class="btn sm ghost hide" target="_blank" rel="noopener noreferrer">На карте</a></div>
   </div>
-  <div class="social"><a id="telegram-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">Telegram</a><a id="whatsapp-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="vk-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">ВКонтакте</a><button class="btn" data-book>Записаться онлайн</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
+  <div class="social"><a id="telegram-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">Telegram</a><a id="whatsapp-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="vk-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">ВКонтакте</a><button class="btn" data-book>Записаться к нам</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
  </div>
 </section>
 
@@ -309,21 +310,21 @@ label.has-err .err{display:block}
  <div class="modal">
   <button class="x" id="x" aria-label="Закрыть">×</button>
   <form id="bookForm" novalidate>
-   <h3 class="gold" id="m-title">Запись на сеанс</h3>
-   <p class="lead">Выберите удобное время. Администратор подтвердит вашу запись.</p>
+   <h3 class="gold" id="m-title">Записаться к нам</h3>
+   <p class="lead" id="b-lead">Выберите услугу. Администратор свяжется с вами для подтверждения.</p>
    <div class="form">
-    <label>Услуга<select id="b-service" required><option value="">Загружаем услуги…</option></select></label>
+    <label>Услуга<select id="b-service" required aria-describedby="b-service-error"><option value="">Загружаем услуги…</option></select><span id="b-service-error" class="err">Выберите услугу или курс</span></label>
     <p class="order-price"><span id="b-price-label">Стоимость</span><output id="b-price" for="b-service" aria-labelledby="b-price-label">—</output></p>
-    <div class="row2">
-     <label>Дата<select id="b-date"><option value="">Выберите услугу</option></select><span class="err">Выберите дату</span></label>
-     <div><label for="b-time">Время</label><select id="b-time" aria-label="Время" required disabled><option value="">Выберите дату и услугу</option></select><div id="time-mobile" class="time-mobile" role="group" aria-label="Доступное время"></div></div>
+    <div class="row2 hide" id="b-appointment">
+     <label>Дата<select id="b-date" required aria-describedby="b-date-error"><option value="">Выберите услугу</option></select><span class="err" id="b-date-error">Выберите доступную дату</span></label>
+     <div id="b-time-field"><label for="b-time">Время</label><select id="b-time" aria-label="Время" aria-describedby="b-time-error" required disabled><option value="">Выберите дату и услугу</option></select><div id="time-mobile" class="time-mobile" role="group" aria-label="Доступное время" aria-describedby="b-time-error" tabindex="-1"></div><span class="err" id="b-time-error">Выберите свободное время</span></div>
     </div>
-    <label>Ваше имя<input id="b-name" maxlength="100" placeholder="Как к вам обращаться" autocomplete="name"><span class="err">Укажите имя</span></label>
-    <label>Телефон<input id="b-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel"><span class="err">Введите телефон полностью: +7-917-753-43-91</span></label>
-    <label>Пожелания<textarea id="b-note" maxlength="1000" rows="2" placeholder="Необязательно"></textarea></label>
+    <label>Ваше имя<input id="b-name" maxlength="100" required placeholder="Как к вам обращаться" autocomplete="name" aria-describedby="b-name-error"><span class="err" id="b-name-error">Укажите имя (не менее двух символов)</span></label>
+    <label>Телефон<input id="b-phone" maxlength="16" required type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel" aria-describedby="b-phone-error"><span class="err" id="b-phone-error">Введите полный номер телефона: +7-XXX-XXX-XX-XX</span></label>
+    <label id="b-note-field" class="hide">Пожелания<textarea id="b-note" maxlength="1000" rows="2" placeholder="Необязательно"></textarea></label>
     <p id="b-msg" class="warn" role="status" aria-live="polite"></p>
      <p id="b-error" class="warn" style="color:#f0a68e" role="alert"></p>
-     <button class="btn" type="submit" id="b-submit" disabled>Отправить заявку</button>
+     <button class="btn" type="submit" id="b-submit">Записаться</button>
    </div>
   </form>
   <div id="done" class="hide">
@@ -338,7 +339,7 @@ label.has-err .err{display:block}
 </div>
 
 <script type="module">
-import {purchase} from './course-ui.js';
+import {buyCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db } from './fb.js';
 import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -350,7 +351,7 @@ var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){retu
  var DATA={massage:[],spa:[],care:[]};
  var serviceState='loading', schedule=null, scheduleState='loading', busy={}, busyUnsubs=[], watchVersion=0, submitting=false, currentDay=null;
  var esc=function(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))};
- var allServices=()=>Object.values(DATA).flat();
+ var allServices=()=>Object.values(DATA).flat().filter(s=>!courseType(s)||(Number.isSafeInteger(s.sessions)&&s.sessions>0));
  var selectedService=()=>allServices().find(s=>s.id===$('#b-service').value);
 var curTab="massage";
 
@@ -368,7 +369,7 @@ $$('section[id]').forEach(function(s){io.observe(s)});
 /* услуги */
  function render(){
   $$('#tabs button').forEach(function(b){var on=b.dataset.tab===curTab;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});
-  var list=DATA[curTab];
+  var list=allServices().filter(s=>s.category===curTab);
   var message=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Не удалось загрузить услуги. Обновите страницу.':'Услуги скоро появятся';
   $('#grid').innerHTML=list.length?list.map(function(s,i){
    var img=/^images\/[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(s.imageUrl||'')?'<img class="cimg" src="'+esc(s.imageUrl)+'" alt="" loading="lazy">':'';
@@ -378,17 +379,27 @@ $$('section[id]').forEach(function(s){io.observe(s)});
  function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
  $$('#tabs button').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab)})});
  $$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
- $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(!b)return;const svc=allServices().find(s=>s.id===b.dataset.svc);if(!svc)return;if(courseType(svc)){purchase([svc],()=>showDone('Заявка на курс отправлена',svc.name+' · '+money(svc.price),true),true);}else openBook(svc.id)});
+ $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(!b)return;const svc=allServices().find(s=>s.id===b.dataset.svc);if(!svc)return;openBook(svc.id)});
  render();
  function renderBookingPrice(){
   var svc=selectedService();
+  const course=courseType(svc), appointment=!!svc&&!course;
   $('#b-price').value=svc?money(svc.price):'—';
+  $('#b-price-label').textContent=course?'Полная стоимость курса':'Стоимость';
+  $('#b-appointment').classList.toggle('hide',!appointment);
+  $('#b-date').required=$('#b-time').required=appointment;
+  $('#b-note-field').classList.toggle('hide',!appointment);
+  $('#b-lead').textContent=course?'Оплата на сайте не списывается. Администратор свяжется с вами.':appointment?'Выберите удобное время. Администратор подтвердит запись.':'Выберите услугу. Администратор свяжется с вами для подтверждения.';
+  if(!submitting)$('#b-submit').textContent=course?'Купить':'Записаться';
+  if(!appointment){check($('#b-date'),true);check($('#b-time'),true);}
  }
  function fillSvc(){
-  var sel=$('#b-service'), previous=sel.value, list=allServices().filter(s=>!courseType(s));
-  sel.replaceChildren();
-  if(!list.length){var empty=new Option(serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Ошибка загрузки':'Услуги скоро появятся','');sel.add(empty);sel.disabled=true;}
-  else{list.forEach(s=>sel.add(new Option(s.name+' · '+s.duration+' мин',s.id)));sel.disabled=false;if(list.some(s=>s.id===previous))sel.value=previous;}
+  const sel=$('#b-service'), previous=sel.value, list=allServices();
+  const placeholder=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Ошибка загрузки':list.length?'Выберите услугу или курс':'Услуги скоро появятся';
+  sel.replaceChildren(new Option(placeholder,''));
+  list.forEach(s=>sel.add(new Option(s.name+' · '+(courseType(s)?'курс':s.duration+' мин'),s.id)));
+  if(list.some(s=>s.id===previous))sel.value=previous;
+  sel.disabled=submitting;
   renderBookingPrice();renderTimes();
  }
  onSnapshot(collection(db,'services'),{includeMetadataChanges:true},snap=>{
@@ -429,10 +440,11 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  function setBookingMessage(t){$('#b-msg').textContent=t||'';}
  function setBookingError(t){$('#b-error').textContent=t||'';}
  function updateDateBounds(){
+  if(courseType(selectedService())||!selectedService())return;
   if(!schedule){$('#b-date').replaceChildren(new Option('Расписание недоступно',''));$('#b-date').disabled=true;return;}
   const now=localNow(schedule.utcOffsetMinutes),el=$('#b-date'),old=el.value,svc=selectedService();
   el.replaceChildren(new Option('Выберите дату',''));
-  if(!svc){el.disabled=true;return;}
+  if(!svc||courseType(svc)){el.disabled=true;return;}
   for(let day=now.day;day<=now.day+365;day++){
    if(Array.from({length:48},(_,i)=>i).some(slot=>(day!==now.day||slot*30>now.minute)&&fitsSchedule(schedule,day,slot,svc.duration)))el.add(new Option(displayDate(day),dateText(day)));
   }
@@ -444,13 +456,15 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  function stopBusy(){busyUnsubs.forEach(f=>f());busyUnsubs=[];busy={};currentDay=null;watchVersion++;}
  function observeDay(){
   stopBusy();busyError=false;setBookingError('');
-  const day=parseDay($('#b-date').value);if(!schedule||!Number.isInteger(day)){renderTimes();return;}
+  const svc=selectedService(),day=parseDay($('#b-date').value);if(!svc||courseType(svc)||!schedule||!Number.isInteger(day)){renderTimes();return;}
   currentDay=day;const generation=watchVersion;
   [day,day+1].forEach(d=>busyUnsubs.push(watchBusy(d,slots=>{if(generation!==watchVersion)return;busy[d]=slots;renderTimes();},()=>{if(generation!==watchVersion)return;busyError=true;renderTimes();})));
   renderTimes();
  }
  function renderTimes(){
   const sel=$('#b-time'), old=sel.value, svc=selectedService(), day=parseDay($('#b-date').value);
+  $('#b-submit').disabled=submitting;
+  if(courseType(svc)||!svc){if(!submitting)setBookingMessage('');return;}
   let list=[], message='';
   if(!schedule)message=scheduleState==='loading'?'Загружаем расписание…':scheduleState==='error'?'Не удалось загрузить расписание':'Расписание пока не настроено';
   else if(!svc)message=serviceState==='loading'?'Загружаем услуги…':'Выберите услугу';
@@ -464,7 +478,6 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
   if(list.some(i=>String(i)===old))sel.value=old;
   sel.disabled=submitting||!list.length;
   syncMobileTimes();
-  $('#b-submit').disabled=submitting||!sel.value||!list.length;
   if(!submitting)setBookingMessage(message);
  }
  function syncMobileTimes(){
@@ -484,17 +497,33 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
   if(submitting)return;
   $('#bookForm').classList.remove('hide');$('#done').classList.add('hide');
   fillSvc();if(svc)$('#b-service').value=svc;renderBookingPrice();
-  updateDateBounds();openModal();observeDay();setTimeout(function(){$('#b-name').focus()},60);
+  ['b-service','b-date','b-time','b-name','b-phone'].forEach(id=>check($('#'+id),true));
+  updateDateBounds();openModal();observeDay();(svc?$('#b-name'):$('#b-service')).focus();
  }
  $$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
- $('#b-date').addEventListener('change',observeDay);
- $('#b-service').addEventListener('change',()=>{setBookingError('');renderBookingPrice();updateDateBounds();observeDay();});
- $('#b-time').addEventListener('change',()=>{syncMobileTimes();setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
+ $('#b-date').addEventListener('change',()=>{check($('#b-date'),!!$('#b-date').value);observeDay();});
+ $('#b-service').addEventListener('change',()=>{check($('#b-service'),!!selectedService());setBookingError('');renderBookingPrice();updateDateBounds();observeDay();});
+ $('#b-time').addEventListener('change',()=>{syncMobileTimes();setBookingError('');check($('#b-time'),!!$('#b-time').value)});
  $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
  ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
  addEventListener('keydown',function(e){if(e.key==='Escape'&&ov.classList.contains('open'))closeModal()});
  ['b-phone','c-phone'].forEach(id=>attachPhoneMask($('#'+id)));
- function check(input,ok){input.classList.toggle('bad',!ok);var l=input.closest('label');if(l)l.classList.toggle('has-err',!ok);return ok}
+ function check(input,ok){
+  input.classList.toggle('bad',!ok);
+  if(ok)input.removeAttribute('aria-invalid');else input.setAttribute('aria-invalid','true');
+  if(input.id==='b-time'){
+   $('#b-time-field').classList.toggle('has-err',!ok);
+   const mobile=$('#time-mobile');mobile.classList.toggle('bad',!ok);
+  }else input.closest('label')?.classList.toggle('has-err',!ok);
+  return ok;
+ }
+ function validate(entries){
+  const invalid=entries.filter(([field,ok])=>!check(field,ok));
+  if(!invalid.length)return true;
+  const mobile=$('#time-mobile');
+  const target=invalid.map(([field])=>field.id==='b-time'&&mobile.getClientRects().length?(mobile.querySelector('button:not(:disabled)')||mobile):field).find(field=>!field.disabled&&field.getClientRects().length);
+  target?.focus();return false;
+ }
  function showDone(title,text,isBooking=false){
   $('#bookForm').classList.add('hide');$('#done').classList.remove('hide');
   $('#d-title').textContent=title;$('#d-sum').textContent=text;
@@ -505,27 +534,35 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  }
  $('#bookForm').addEventListener('submit',async function(e){
   e.preventDefault();if(submitting)return;setBookingError('');
-  const a=check($('#b-name'),$('#b-name').value.trim().length>1),b=check($('#b-phone'),validPhone($('#b-phone').value)),c=check($('#b-date'),!!$('#b-date').value);
-  const svc=selectedService(),day=parseDay($('#b-date').value), value=$('#b-time').value,slot=Number(value);
-  if(!(a&&b&&c&&svc&&value!==''&&availableSlots(schedule,day,svc.duration,busy).includes(slot))){setBookingError('Заполните данные и выберите доступное время.');return;}
+  const svc=selectedService(),course=courseType(svc),day=parseDay($('#b-date').value), value=$('#b-time').value,slot=Number(value);
+  const fields=[[$('#b-service'),!!svc]];
+  if(svc&&!course)fields.push([$('#b-date'),Number.isInteger(day)],[$('#b-time'),!!schedule&&Number.isInteger(day)&&value!==''&&availableSlots(schedule,day,svc.duration,busy).includes(slot)]);
+  fields.push([$('#b-name'),$('#b-name').value.trim().length>=2],[$('#b-phone'),validPhone($('#b-phone').value)]);
+  if(!validate(fields)){setBookingError('Проверьте обязательные поля.');return;}
   submitting=true;$('#b-submit').disabled=true;$('#b-submit').textContent='Отправляем…';$('#b-time').disabled=true;syncMobileTimes();
   ['b-service','b-date','b-name','b-phone','b-note'].forEach(id=>$('#'+id).disabled=true);
   setBookingMessage('Сохраняем заявку…');
   try{
-   await createBooking({serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day,startSlot:slot,name:$('#b-name').value,phone:$('#b-phone').value,note:$('#b-note').value});
+   if(course){
+    await buyCourse(svc,$('#b-name').value,$('#b-phone').value);
+    showDone('Заявка на курс отправлена',svc.name+' · '+money(svc.price),true);
+   }else{
+    await createBooking({serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day,startSlot:slot,name:$('#b-name').value,phone:$('#b-phone').value,note:$('#b-note').value});
+    showDone('Заявка отправлена','Услуга: '+svc.name+'\nДата и время: '+displayDate(day)+', '+slotText(slot),true);
+    $('#b-note').value='';
+   }
    stopBusy();
-   showDone('Заявка отправлена','Услуга: '+svc.name+'\nДата и время: '+displayDate(day)+', '+slotText(slot),true);
-   ['b-name','b-note'].forEach(id=>$('#'+id).value='');$('#b-phone').value=PHONE_PREFIX;
+   $('#b-name').value='';$('#b-phone').value=PHONE_PREFIX;
   }catch(err){
    submitting=false;observeDay();
    setBookingError(err.code==='permission-denied'?'Не удалось принять заявку. Возможно, время или расписание изменилось. Попробуйте ещё раз.':err.message||'Не удалось отправить заявку. Повторите попытку.');
   }finally{
-   submitting=false;$('#b-submit').textContent='Отправить заявку';
+   submitting=false;renderBookingPrice();
    ['b-service','b-date','b-name','b-phone','b-note'].forEach(id=>$('#'+id).disabled=false);
    if(!$('#bookForm').classList.contains('hide'))renderTimes();
   }
  });
- ['b-name','b-phone','b-date'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});
+ ['b-name','b-phone'].forEach(id=>$('#'+id).addEventListener('input',function(){if(this.hasAttribute('aria-invalid'))check(this,id==='b-phone'?validPhone(this.value):this.value.trim().length>=2)}));
  fillSvc();
  setInterval(()=>{if(ov.classList.contains('open')&&!$('#bookForm').classList.contains('hide')&&!submitting)renderTimes();},30000);
 
@@ -538,13 +575,12 @@ $$('#amounts button').forEach(function(b){b.addEventListener('click',function(){
 })});
 $('#c-who').addEventListener('input',function(){$('#pv-who').textContent=this.value.trim()?'Для: '+this.value.trim():'Для самой дорогой'});
 $('#c-wish').addEventListener('input',function(){var w=this.value.trim();var who=$('#c-who').value.trim();$('#pv-who').textContent=w||(who?'Для: '+who:'Для самой дорогой')});
-['c-from','c-phone'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});
+['c-from','c-phone'].forEach(id=>$('#'+id).addEventListener('input',function(){if(this.hasAttribute('aria-invalid'))check(this,id==='c-phone'?validPhone(this.value):this.value.trim().length>=2)}));
 let certSending=false;
 $('#certForm').addEventListener('submit',async function(e){
  e.preventDefault();if(certSending)return;
  const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value.trim();
- const a=check($('#c-from'),from.length>=2&&from.length<=100),b=check($('#c-phone'),validPhone(phone));
- if(!(a&&b))return;
+ if(!validate([[$('#c-from'),from.length>=2&&from.length<=100],[$('#c-phone'),validPhone(phone)]]))return;
  const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
  try{
   const amount=amt;
