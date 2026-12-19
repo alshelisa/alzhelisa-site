@@ -1,7 +1,7 @@
 // Offline, print-ready A5 certificate. Only the fixed, same-origin artwork is loaded.
 const MM_WIDTH = 210, MM_HEIGHT = 148;
 const WIDTH = 2480, HEIGHT = 1748;
-const ART = new URL('./certificate-bg.webp', import.meta.url);
+const ART = new URL('./certificate-logo-gold.png', import.meta.url);
 const SERIF = '"Cormorant Garamond", Georgia, "Times New Roman", serif';
 const SANS = 'Arial, "DejaVu Sans", sans-serif';
 const widthPt = (MM_WIDTH * 72 / 25.4).toFixed(6);
@@ -16,7 +16,7 @@ function artwork() {
   background = new Promise((resolve, reject) => {
    const img = new Image();
    img.onload = () => resolve(img);
-   img.onerror = () => reject(new Error('Не удалось загрузить фон сертификата. Обновите страницу и повторите попытку.'));
+   img.onerror = () => reject(new Error('Не удалось загрузить логотип сертификата. Обновите страницу и повторите попытку.'));
    img.src = ART.href;
   }).catch(error => {background = null; throw error;});
  }
@@ -82,32 +82,40 @@ export async function renderCertificate(canvas, input) {
  const data = certificateData(input);
  const request = {};
  latest.set(canvas, request);
- const img = await artwork();
+ const [img] = await Promise.all([artwork(), document.fonts?.ready]);
  if (latest.get(canvas) !== request) return;
  canvas.width = WIDTH;
  canvas.height = HEIGHT;
  const ctx = canvas.getContext('2d', {alpha:false});
  if (!ctx) throw new Error('Браузер не может создать сертификат.');
  ctx.setTransform(WIDTH / MM_WIDTH, 0, 0, HEIGHT / MM_HEIGHT, 0, 0);
- const matte = ctx.createLinearGradient(0, 0, MM_WIDTH, MM_HEIGHT);
- matte.addColorStop(0, '#1f1109'); matte.addColorStop(.6, '#342014'); matte.addColorStop(1, '#1e1009');
- ctx.fillStyle = matte; ctx.fillRect(0, 0, MM_WIDTH, MM_HEIGHT);
- const artW = 196, artH = artW / img.naturalWidth * img.naturalHeight;
- ctx.drawImage(img, (MM_WIDTH - artW) / 2, (MM_HEIGHT - artH) / 2, artW, artH);
+ const matte = ctx.createLinearGradient(0, MM_HEIGHT, MM_WIDTH, 0);
+ matte.addColorStop(0,'#1d100a'); matte.addColorStop(.58,'#30190e'); matte.addColorStop(1,'#2b170e');
+ ctx.fillStyle = matte;ctx.fillRect(0,0,MM_WIDTH,MM_HEIGHT);
+ for(const [m,r,col,w] of [[6.4,5.2,'#e7b779',.39],[8.8,4.1,'#a76d3b',.17]]){
+  ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=w;
+  ctx.roundRect(m,m,MM_WIDTH-2*m,MM_HEIGHT-2*m,r);ctx.stroke();
+ }
+ // Place the approved transparent artwork at the same scale as the A5 proof.
+ const artW=114,artH=artW*img.naturalHeight/img.naturalWidth;
+ ctx.drawImage(img,84,104-artH,artW,artH);
 
- panel(ctx, data.amount.toLocaleString('ru-RU', {maximumFractionDigits:2}) + ' ₽',
-  {x:16,y:61,w:76,h:15}, {size:12,color:'#ffdf9d'});
- panel(ctx, data.recipient ? 'Для: ' + data.recipient : 'Для самой дорогой',
-  {x:16,y:78,w:77,h:19}, {size:6.4,weight:'bold'});
- panel(ctx, data.wish, {x:16,y:99,w:177,h:15}, {size:5.3,weight:'italic'});
- ctx.strokeStyle = 'rgba(240,194,122,.47)';ctx.lineWidth = .14;
- ctx.beginPath();ctx.moveTo(16,115);ctx.lineTo(194,115);ctx.stroke();
- panel(ctx, 'Запись в студию: ' + (data.phone || 'телефон не указан'),
-  {x:16,y:116.5,w:177,h:4.8}, {size:3.8,family:SANS,weight:'bold'});
- panel(ctx, 'Адрес: ' + (data.address || 'не указан'),
-  {x:16,y:122,w:130,h:6.9}, {size:3.25,family:SANS,color:'#f4d7ab'});
- panel(ctx, data.number ? '№ ' + data.number : '', {x:149,y:126,w:44,h:3.5},
-  {size:2.6,family:SANS,align:'right',color:'#e1bf8c'});
+ panel(ctx,'ПОДАРОЧНЫЙ',{x:16,y:23,w:64,h:5},{size:3.85,family:SANS,color:'#eac692'});
+ panel(ctx,'сертификат',{x:15.6,y:31,w:68,h:16},{size:11.6,weight:'bold',color:'#ffdfaa'});
+ ctx.strokeStyle='#b07944';ctx.lineWidth=.16;ctx.beginPath();ctx.moveTo(16,50);ctx.lineTo(79,50);ctx.stroke();
+ panel(ctx,data.amount.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽',
+  {x:15.4,y:55,w:68,h:20},{size:15.5,color:'#ffcf83'});
+ panel(ctx,data.recipient?'Для: '+data.recipient:'Для самой дорогой',
+  {x:16,y:75,w:66,h:13.5},{size:7.35,weight:'bold',color:'#f4d4a5'});
+ panel(ctx,data.wish,{x:16,y:89,w:75,h:21},{size:5.95,weight:'italic',color:'#f3d4a5'});
+ ctx.strokeStyle='#a8794b';ctx.lineWidth=.19;
+ ctx.beginPath();ctx.moveTo(16,112);ctx.lineTo(194,112);ctx.stroke();
+ panel(ctx,'Запись в студию:  '+(data.phone||'телефон не указан'),
+  {x:16,y:116.2,w:177,h:5.9},{size:4.55,family:SANS,color:'#ffdfa9'});
+ panel(ctx,data.address||'Адрес не указан',
+  {x:16,y:125,w:130,h:9},{size:3.85,family:SANS,color:'#dbb989'});
+ panel(ctx,data.number?'№ '+data.number:'',{x:149,y:126,w:45,h:4.2},
+  {size:3.1,family:SANS,align:'right',color:'#dbb989'});
 }
 
 // Canvas JPEG wrapped in a one-page PDF, with explicit paper dimensions and xref.
