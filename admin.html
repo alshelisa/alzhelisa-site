@@ -199,7 +199,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js';
-import {renderCertificate,downloadCertificate} from './certificate-pdf.js?v=6.8';
+import {renderCertificatePreview, prepareCertificatePreview, downloadCertificate} from './certificate-pdf.js?v=6.10';
 import {acceptCourse,closeCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db, auth } from './fb.js';
@@ -221,6 +221,7 @@ let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=fals
 function showSection(section) {
   if(section==='bookings')toggleRequests(false);
   if(section==='courses')courses.showList();
+  if(section==='certificates')prepareCertificatePreview();
   for(const key of ['services','bookings','schedule','courses','contacts','certificates','about']){
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
@@ -442,8 +443,9 @@ function renderBookings(){
       <div class="actions"></div>`;
     const actions=el.querySelector('.actions');
     if(b.certificateId){
-      const line=document.createElement('p');line.className='msg';line.textContent='Сертификат № '+certificateNumber(b.certificateId);actions.before(line);
-      linkButton(actions,'Открыть сертификат',()=>openCertificate(b.certificateId));
+      const cert=certOrders.find(c=>c.id===b.certificateId);
+      const line=document.createElement('p');line.className='msg';line.textContent=cert?'Сертификат № '+certificateNumber(cert):'Данные сертификата недоступны';actions.before(line);
+      if(cert)linkButton(actions,'Открыть сертификат',()=>openCertificate(b.certificateId));
     }
     const add=(action,title,cls='ghost')=>{
       const btn=document.createElement('button');btn.type='button';btn.className=cls;btn.textContent=title;btn.disabled=busyActions.has(b.id);
@@ -809,7 +811,7 @@ async function openManual(course,certificate=null){
     const live=certOrders.find(c=>c.id===certificate.id);
     if(!certificateCanBook(live)){msg.textContent='Сертификат недоступен для назначения.';return;}
     const balance=certificateBalance(live).remaining;
-    priceLine.textContent='№ '+certificateNumber(live.id)+' · '+(balance<0?'Превышение '+rub(-balance):'Остаток '+rub(balance))+(svc?' · Стоимость '+rub(Math.round(svc.price*100)):'');
+    priceLine.textContent='№ '+certificateNumber(live)+' · '+(balance<0?'Превышение '+rub(-balance):'Остаток '+rub(balance))+(svc?' · Стоимость '+rub(Math.round(svc.price*100)):'');
    }
    if(!scheduleReady||!schedule||failed){msg.textContent='Не удалось проверить расписание или занятость.';return;}
    if(!svc){msg.textContent='Выберите услугу.';return;}
@@ -840,11 +842,11 @@ async function openManual(course,certificate=null){
 
 /* ---------- контакты, о студии, сертификаты ---------- */
 let extraStops=[],certOrders=[],certReady=false,certBusy=new Set(),cmsReady={contacts:false,about:false},cmsDirty={contacts:false,about:false};
-let contactOriginalPhone='',contactPhoneEdited=false,certContact=null,certPreviewId=null;
+let contactOriginalPhone='',contactPhoneEdited=false,certContact=null,certPreviewId=null,certPreviewCache=null;
 attachPhoneMask($('contactPhone'));$('contactPhone').addEventListener('input',()=>{contactPhoneEdited=true;$('legacyPhoneHint').classList.add('hidden');});
 const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactMap',telegram:'contactTelegram',whatsapp:'contactWhatsapp',vk:'contactVk'};
 function stopExtra(){
- closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();certContact=null;certPreviewId=null;cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
+ closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();certContact=null;certPreviewId=null;certPreviewCache=null;cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
  $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
  draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
 }
@@ -892,7 +894,7 @@ function certificateContacts(value){
  return {phone,address};
 }
 function contactsReady(contact){return !!contact&&contact.phone.replace(/\D/g,'').length>=10&&!!contact.address;}
-const certificateNumber=id=>'AZ-'+id;
+const certificateNumber=c=>c.serial||('AZ-'+c.id);
 const certificatePaid=c=>typeof c?.paidAt?.toMillis==='function';
 const rub=cents=>(cents/100).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ₽';
 function warningText({remaining,cost,excess}){
@@ -902,7 +904,8 @@ function linkButton(host,label,handler){
  const b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=label;b.onclick=handler;host.append(b);return b;
 }
 function openCertificate(id){
- $('certFilter').value='all';$('certSearch').value=certificateNumber(id);showSection('certificates');renderCerts();
+ const cert=certOrders.find(c=>c.id===id);if(!cert)return;
+ $('certFilter').value='all';$('certSearch').value=certificateNumber(cert);showSection('certificates');renderCerts();
  $('certList').firstElementChild?.scrollIntoView({block:'start'});
 }
 function openCertificateBooking(b){
@@ -944,27 +947,52 @@ async function editCertificateStatus(id,status){
 }
 function certificateData(c){
  const contact=certificatePaid(c)?certificateContacts(c.issuedContact):certificateContacts(certContact);
- return {amount:c.amount,recipient:c.recipient||'',wish:c.wish||'',phone:contact.phone,address:contact.address,number:certificateNumber(c.id)};
+ return {amount:c.amount,recipient:c.recipient||'',wish:c.wish||'',phone:contact.phone,address:contact.address,number:certificatePaid(c)?certificateNumber(c):''};
 }
 async function payCertificate(id){
  const ref=doc(db,'certificates',id),configured=doc(db,'settings','contacts');
- return runTransaction(db,async tx=>{
+ const poolRef=doc(db,'certificateNumberPool','main');
+ // Some commit paths report a concurrent pool change as a rule denial before
+ // the optimistic retry. Retry only after confirming a competing allocation.
+ for(let attempt=0;attempt<4;attempt++){
+ let before=null;
+ try{return await runTransaction(db,async tx=>{
   const [snap,contactSnap]=await Promise.all([tx.get(ref),tx.get(configured)]);
   if(!snap.exists())throw Error('Заказ не найден.');
   const c=snap.data(),contact=certificateContacts(contactSnap.data());
   if(c.status==='cancelled')throw Error('Заказ отменён.');
   if(certificatePaid(c))throw Error('Оплата уже подтверждена.');
   if(!contactsReady(contact))throw Error('Укажи и сохрани телефон и адрес салона в разделе «Контакты».');
-  const stamp=serverTimestamp(),changes={paidAt:stamp,issuedContact:contact,updatedAt:stamp};
+  // Sparse Fisher–Yates: choose uniformly among remaining numbers without replacement.
+  // The permanent claim also enforces uniqueness independently of the pool.
+  const pool=await tx.get(poolRef);
+  const remaining=pool.exists()?pool.data().remaining:10001;before=remaining;
+  if(!Number.isInteger(remaining)||remaining<0||remaining>10001)throw Error('Реестр номеров недоступен.');
+  if(remaining===0)throw Error('Свободные номера сертификатов закончились.');
+  const slots={...(pool.data()?.slots||{})},last=remaining-1,index=Math.floor(Math.random()*remaining);
+  const chosen=slots[String(index)]??index;
+  if(!Number.isInteger(chosen)||chosen<0||chosen>10000)throw Error('Некорректный номер в реестре.');
+  if(index!==last)slots[String(index)]=slots[String(last)]??last;
+  delete slots[String(last)];
+  const serial='Al-'+chosen,claim=doc(db,'certificateNumberClaims',serial);
+  if((await tx.get(claim)).exists())throw Error('Номер уже занят. Проверьте реестр номеров.');
+  const stamp=serverTimestamp(),changes={paidAt:stamp,issuedContact:contact,updatedAt:stamp,serial};
+  tx.set(poolRef,{remaining:last,slots});
+  tx.set(claim,{certificateId:id,issuedAt:stamp});
   if(c.status==='new')changes.status='confirmed';
   tx.update(ref,changes);
- });
+ });}catch(e){
+  if(e.code!=='permission-denied'||before===null||attempt===3)throw e;
+  const current=await getDocFromServer(poolRef);
+  if(!current.exists()||!(current.data().remaining<before))throw e;
+ }
+ }
 }
 function addCertificateControls(card,c){
  const data=certificateData(c),paid=certificatePaid(c),cancelled=c.status==='cancelled';
  renderCertificateVisits(card,c);
  const line=document.createElement('p');line.className='msg';
- line.textContent='№ '+data.number+' · '+(cancelled?'Отменён':paid?'Оплата подтверждена':'Оплата не подтверждена');
+ line.textContent=(data.number?'№ '+data.number+' · ':'')+(cancelled?'Отменён':paid?'Оплата подтверждена':'Оплата не подтверждена');
  const actions=card.querySelector('.actions');
  actions.before(line);
  const button=(label,handler)=>{
@@ -996,7 +1024,13 @@ function addCertificateControls(card,c){
   notice.textContent='Для выпуска сертификата нужен сохранённый телефон и адрес салона в разделе «Контакты».';
   actions.before(notice);
  }
- if(cancelled)return;
+ if(cancelled){if(certPreviewCache?.id===c.id)certPreviewCache=null;return;}
+ // Retain the last opened preview across unrelated booking / certificate updates.
+ const key=JSON.stringify([c.id,paid,data]);
+ if(certPreviewCache?.key===key){
+  const details=certPreviewCache.details;details.open=certPreviewId===c.id;card.append(details);return;
+ }
+ if(certPreviewCache?.id===c.id)certPreviewCache=null;
  const details=document.createElement('details');details.className='cert-preview-toggle';
  const summary=document.createElement('summary');summary.textContent='Предпросмотр сертификата A5';details.append(summary);
  const box=document.createElement('div');box.className='cert-preview-content';
@@ -1009,8 +1043,12 @@ function addCertificateControls(card,c){
  details.append(box,note);card.append(details);
  let started=false;
  function openPreview(){
-  if(started)return;started=true;note.textContent='Готовлю предпросмотр…';
-  renderCertificate(preview,data).then(()=>{preview.hidden=false;const seal=box.querySelector('.cert-preview-overlay');if(seal)seal.hidden=false;note.textContent='';},e=>{note.textContent=e.message||'Не удалось подготовить предпросмотр.';started=false;});
+  if(started)return;
+  try{
+   renderCertificatePreview(preview,data,()=>{note.textContent='Не удалось загрузить логотип. Остальная часть макета доступна.';});
+   started=true;certPreviewCache={id:c.id,key,details};preview.hidden=false;
+   const seal=box.querySelector('.cert-preview-overlay');if(seal)seal.hidden=false;
+  }catch(e){note.textContent=e.message||'Не удалось подготовить предпросмотр.';}
  }
  details.open=certPreviewId===c.id;if(details.open)openPreview();
  details.addEventListener('toggle',()=>{
@@ -1024,7 +1062,7 @@ function renderCerts(){
  const n=certOrders.filter(c=>c.status==='new').length;$('certCount').textContent=n;$('certCount').classList.toggle('hidden',!n);
  const host=$('certList');host.replaceChildren();if(!certReady)return;
  const q=$('certSearch').value.trim().toLowerCase(),f=$('certFilter').value;
- const rows=certOrders.filter(c=>(f==='all'||c.status===f)&&(!q||[c.from,c.phone,c.recipient,certificateNumber(c.id)].some(v=>String(v||'').toLowerCase().includes(q))||(q.replace(/\D/g,'')&&String(c.phone).replace(/\D/g,'').includes(q.replace(/\D/g,''))))).sort((a,b)=>(b.status==='new')-(a.status==='new')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+ const rows=certOrders.filter(c=>(f==='all'||c.status===f)&&(!q||[c.from,c.phone,c.recipient,certificateNumber(c)].some(v=>String(v||'').toLowerCase().includes(q))||(q.replace(/\D/g,'')&&String(c.phone).replace(/\D/g,'').includes(q.replace(/\D/g,''))))).sort((a,b)=>(b.status==='new')-(a.status==='new')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
  if(!rows.length){host.textContent='Заказов нет.';return;}
  for(const c of rows){
   const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');

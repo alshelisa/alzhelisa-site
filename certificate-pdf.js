@@ -84,11 +84,32 @@ export async function renderCertificate(canvas, input) {
  latest.set(canvas, request);
  const [img] = await Promise.all([artwork(), document.fonts?.ready]);
  if (latest.get(canvas) !== request) return;
- canvas.width = WIDTH;
- canvas.height = HEIGHT;
+ drawCertificate(canvas,data,img,WIDTH,HEIGHT);
+}
+
+export function prepareCertificatePreview(){
+ artwork().catch(()=>{});
+}
+
+export function renderCertificatePreview(canvas,input,onLogoError){
+ const data=certificateData(input);
+ const request={};
+ latest.set(canvas,request);
+ let logo=null;
+ const paint=()=>{if(latest.get(canvas)===request)drawCertificate(canvas,data,logo,840,592);};
+ paint();
+ artwork().then(img=>{logo=img;paint();}).catch(()=>{if(latest.get(canvas)===request)onLogoError?.();});
+ if(document.fonts?.load){
+  Promise.all([document.fonts.load('600 16px "Cormorant Garamond"','Сертификат'),document.fonts.load('500 16px "Cormorant Garamond"','Подарочный')]).then(paint,()=>{});
+ }
+}
+
+function drawCertificate(canvas,data,img,width,height) {
+ if(canvas.width!==width)canvas.width=width;
+ if(canvas.height!==height)canvas.height=height;
  const ctx = canvas.getContext('2d', {alpha:false});
  if (!ctx) throw new Error('Браузер не может создать сертификат.');
- ctx.setTransform(WIDTH / MM_WIDTH, 0, 0, HEIGHT / MM_HEIGHT, 0, 0);
+ ctx.setTransform(width / MM_WIDTH, 0, 0, height / MM_HEIGHT, 0, 0);
  const matte = ctx.createLinearGradient(0, MM_HEIGHT, MM_WIDTH, 0);
  matte.addColorStop(0,'#1d100a'); matte.addColorStop(.58,'#30190e'); matte.addColorStop(1,'#2b170e');
  ctx.fillStyle = matte;ctx.fillRect(0,0,MM_WIDTH,MM_HEIGHT);
@@ -97,8 +118,10 @@ export async function renderCertificate(canvas, input) {
   ctx.roundRect(m,m,MM_WIDTH-2*m,MM_HEIGHT-2*m,r);ctx.stroke();
  }
  // Place the approved transparent artwork at the same scale as the A5 proof.
- const artW=114,artH=artW*img.naturalHeight/img.naturalWidth;
- ctx.drawImage(img,84,104-artH,artW,artH);
+ if(img){
+  const artW=114,artH=artW*img.naturalHeight/img.naturalWidth;
+  ctx.drawImage(img,84,104-artH,artW,artH);
+ }
 
  panel(ctx,'ПОДАРОЧНЫЙ',{x:16,y:23,w:64,h:5},{size:3.85,family:SANS,color:'#eac692'});
  panel(ctx,'сертификат',{x:15.6,y:31,w:68,h:16},{size:11.6,weight:'bold',color:'#ffdfaa'});
@@ -114,8 +137,12 @@ export async function renderCertificate(canvas, input) {
   {x:16,y:116.2,w:177,h:5.9},{size:4.55,family:SANS,color:'#ffdfa9'});
  panel(ctx,data.address||'Адрес не указан',
   {x:16,y:125,w:130,h:9},{size:3.85,family:SANS,color:'#dbb989'});
- panel(ctx,data.number?'№ '+data.number:'',{x:149,y:126,w:45,h:4.2},
-  {size:3.1,family:SANS,align:'right',color:'#dbb989'});
+ if(/^Al-(0|[1-9][0-9]{0,3}|10000)$/.test(data.number)){
+  panel(ctx,'№ '+data.number,{x:146,y:125,w:48,h:8},{size:5.4,weight:'bold',family:SANS,align:'right',color:'#ffdfaa'});
+ }else{
+  panel(ctx,data.number?'№ '+data.number:'',{x:149,y:126,w:45,h:4.2},
+   {size:3.1,family:SANS,align:'right',color:'#dbb989'});
+ }
 }
 
 // Canvas JPEG wrapped in a one-page PDF, with explicit paper dimensions and xref.
