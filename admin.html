@@ -35,7 +35,6 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .course-status{display:inline-flex;align-items:center;max-width:100%;border:1px solid currentColor;border-radius:999px;padding:.2em .65em;font-size:.85em;font-weight:600;line-height:1.45}
 .course-status[data-state="active"]{color:#bce9c0;background:#223b2a}
 .course-status[data-state="pending"]{color:#ffe0a2;background:#4b3319}
-.course-status[data-state="expiring"]{color:#ffcf8d;background:#51351e}
 .course-status[data-state="expired"]{color:#ffc2b8;background:#4d2721}
 .course-status[data-state="completed"]{color:#e3dcd5;background:#393431}
 .admin-nav button[aria-pressed="true"]{background:rgba(201,139,60,.25);border-color:var(--gold);color:var(--gold);font-weight:600}
@@ -136,7 +135,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    </div>
   </section>
   <section id="coursesPanel" class="hidden"><div class="top"><h2 class="section-title">Курсы</h2><button id="newCourse" type="button">+ Добавить курс</button></div>
-  <label>Статус курса<select id="courseFilter"><option value="">Все статусы</option></select></label>
+  <div class="booking-tools" id="courseTools">
+   <label>Поиск<input id="courseSearch" type="search" placeholder="Имя или телефон" autocomplete="off"></label>
+   <label>Статус курса<select id="courseFilter"><option value="">Все статусы</option></select></label>
+  </div>
   <p id="coursesMsg" class="msg" role="status"></p><div id="coursesList"></div><article id="courseDetail" class="box" hidden></article></section>
   <section id="schedulePanel" class="hidden" aria-labelledby="scheduleHeading">
    <div class="top"><h2 id="scheduleHeading" class="section-title">Расписание</h2></div>

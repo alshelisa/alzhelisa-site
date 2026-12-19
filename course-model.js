@@ -1,6 +1,6 @@
 // День — номер календарного дня в часовом поясе студии; последний день включён.
-export const WINDOW=180, WARN_DAYS=14;
-export const states={pending:'Ожидает оплаты',active:'Активен',expiring:'Истекает',completed:'Завершён',expired:'Просрочен'};
+export const WINDOW=180;
+export const states={pending:'Ожидает оплаты',active:'Активен',completed:'Завершён',expired:'Просрочен'};
 export const courseType=s=>s?.type==='course';
 export function totals(c){
  const {sessions:n,planned:p,completed:k}=c;
@@ -8,7 +8,19 @@ export function totals(c){
  return {total:n,planned:p,done:k,remaining:n-k,available:n-p-k};
 }
 export const courseClosed=c=>c.closedAt!=null||c.deletedAt!=null;
-export function status(c,day){const t=totals(c);return c.closedAt!=null?'completed':c.paidDay==null?'pending':!t.remaining?'completed':c.expiresDay<day?'expired':c.expiresDay-day<=WARN_DAYS?'expiring':'active';}
+export function status(c,day){const t=totals(c);return c.closedAt!=null?'completed':c.paidDay==null?'pending':!t.remaining?'completed':c.expiresDay<day?'expired':'active';}
+const nameKey=value=>String(value??'').trim().toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/\s+/g,' ');
+export function matchesCourse(c,query){
+ const term=String(query??'').trim();
+ if(!term)return true;
+ if(/^[+\d\s().\-\u2010-\u2015]+$/.test(term)){
+  const needle=term.replace(/\D/g,''), phone=String(c.phone??'').replace(/\D/g,'');
+  if(!needle)return false;
+  const national=/^[78]\d{10}$/.test(phone)?phone.slice(1):/^\d{10}$/.test(phone)?phone:null;
+  return national===null?phone.includes(needle):[national,'7'+national,'8'+national].some(n=>n.includes(needle));
+ }
+ return nameKey(c.name).includes(nameKey(term));
+}
 export function numberVisits(bookings, courses) {
  const groups=new Map(), labels=new Map(), byId=new Map(courses.map(c=>[c.id,c]));
  for(const b of bookings) {
