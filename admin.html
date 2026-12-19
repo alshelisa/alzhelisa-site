@@ -15,8 +15,10 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;color:var(--go
 .wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
-button{font:inherit;cursor:pointer;border-radius:30px;padding:10px 20px;border:1px solid var(--gold2);background:rgba(201,139,60,.25);color:var(--text)}
+button,#clientsPanel .actions a.ghost[href^="tel:"]{font:inherit;cursor:pointer;border-radius:30px;padding:10px 20px;border:1px solid var(--gold2);background:rgba(201,139,60,.25);color:var(--text)}
 button.ghost{background:transparent;border-color:var(--line)}
+#clientsPanel .actions a.ghost[href^="tel:"]{display:inline-flex;align-items:center;justify-content:center;background:transparent;border-color:var(--line);text-decoration:none;text-align:center;box-sizing:border-box;max-width:100%}
+#clientsPanel .actions a.ghost[href^="tel:"]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button.danger{border-color:var(--danger);color:#f3b5a4;background:transparent}
 button:disabled{opacity:.5;cursor:wait}
 input,select,textarea{width:100%;background:rgba(255,226,170,.06);border:1px solid rgba(232,181,104,.3);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit;font-size:14px;color-scheme:dark}
