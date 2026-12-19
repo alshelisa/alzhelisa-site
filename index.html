@@ -160,6 +160,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 #certificates{background:linear-gradient(180deg,#140b06,#1d1109)}
 .cert{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center}
 .gift{aspect-ratio:1594/987;border-radius:4%;position:relative;overflow:hidden;background:#301b0e url(certificate-bg.webp) center/100% 100% no-repeat;box-shadow:0 20px 60px rgba(0,0,0,.5),0 0 40px rgba(240,194,122,.15);container-type:inline-size}
+.gift .g-frame-edge{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .gift .g-values{position:absolute;inset:0;min-width:0}
 .gift .g-a,.gift .g-recipient,.gift .g-w{position:absolute;left:4.6%;text-shadow:0 1px 4px rgba(20,8,2,.65)}
 .gift .g-a{top:43%;font-family:var(--serif);font-size:7.1cqw;line-height:1;white-space:nowrap;color:#f4c47d}
@@ -190,6 +191,12 @@ input.bad,select.bad{border-color:#e07a5f}
   <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
   <div class="cert">
    <div class="gift" role="group" aria-label="Предпросмотр сертификата">
+    <svg class="g-frame-edge" viewBox="0 0 1594 987" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+     <defs><linearGradient id="gift-frame-left" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6ca89"/><stop offset=".48" stop-color="#efbf7c"/><stop offset="1" stop-color="#c58c53"/>
+     </linearGradient></defs>
+     <path d="M 3.8,37 C 3.8,49 4.4,59 4.4,78 V 907 C 4.4,929 3.8,937 3.8,948" stroke="url(#gift-frame-left)" stroke-width="3.7" stroke-linecap="round" fill="none"/>
+    </svg>
     <div class="g-values"><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-recipient" id="pv-who">Для самой дорогой</div><div class="g-w" id="pv-wish" hidden></div></div>
    </div>
    <form class="form" id="certForm" novalidate>
