@@ -100,6 +100,12 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .day-agenda button:hover{background:var(--fill);border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
 .day-agenda button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
 .agenda-busy{--tone:#ffce86;--fill:#3a2716;--edge:#7d542c}
+.agenda-pending{--tone:#ffaf73;--fill:#422a1c;--edge:#a46836}
+.day-agenda-row.agenda-pending{border-top-style:dashed;border-right-style:dashed;border-bottom-style:dashed}
+.agenda-done{--tone:#b0d9ff;--fill:#203242;--edge:#446483}
+.agenda-locked{--tone:#e1dbd3;--fill:repeating-linear-gradient(135deg,#34322f 0 8px,#403d39 8px 9px,#34322f 9px 16px);--edge:#6d6862}
+.agenda-locked strong{display:flex;align-items:center;gap:7px}
+.agenda-locked svg{width:15px;height:15px;flex:none;color:var(--tone)}
 .agenda-free{--tone:#aedbb3;--fill:#24372a;--edge:#42634c}
 .agenda-off{--tone:#c2b7ab;--fill:#302a24;--edge:#544c41}
 .booking-card.agenda-target{outline:2px solid #ffce86;outline-offset:3px}
@@ -158,7 +164,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <section id="dayAgenda" class="box day-agenda" aria-labelledby="dayAgendaHeading" hidden>
     <h3 id="dayAgendaHeading">Расписание дня</h3>
     <p class="msg" id="dayAgendaIntro"></p>
-    <div id="dayAgendaLegend" class="day-agenda-legend"><span class="agenda-busy">Подтверждённые записи</span><span class="agenda-free">Свободно</span><span class="agenda-off">Перерыв или недоступно</span></div>
+    <div id="dayAgendaLegend" class="day-agenda-legend"><span class="agenda-done">Выполнено</span><span class="agenda-busy">Подтверждено</span><span class="agenda-pending">Ждёт подтверждения</span><span class="agenda-free">Свободно</span><span class="agenda-off">Перерыв</span><span class="agenda-locked">Закрыто в настройках</span></div>
     <div id="dayAgendaList"></div>
    </section>
    <div class="booking-tools">
@@ -642,7 +648,7 @@ function openAgendaCard(id){
  card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  agendaTargetTimer=setTimeout(()=>card.classList.remove('agenda-target'),2400);
 }
-function dayAgendaSegments(day,work,rows){
+function dayAgendaSegments(day,work,rows,regular,overridden){
  const visible=[], blocked=[];
  const add=(arr,start,end,extra={})=>{start=Math.max(0,start);end=Math.min(1440,end);if(start<end)arr.push({start,end,...extra});};
  for(const b of rows){
@@ -652,26 +658,32 @@ function dayAgendaSegments(day,work,rows){
   const start=(b.day-day)*1440+b.startSlot*STEP;
   const occupied=Number.isInteger(b.slotCount)&&b.slotCount>0?b.slotCount:blockCount(b.duration);
   add(blocked,start,start+occupied*STEP);
-  if(b.status==='confirmed'&&b.day===day)add(visible,start,start+b.duration,{booking:b});
+  if(b.day===day)add(visible,start,start+b.duration,{booking:b});
  }
  const working=work?.enabled;
- const starts=[...visible.map(x=>x.start),...(working?[work.start]:[])];
- const ends=[...visible.map(x=>x.end),...(working?[work.end]:[])];
+ // For an overridden date, show explicitly closed edges of its customary workday.
+ const limits=overridden?[working?work:null,regular?.enabled?regular:null,work&&!working&&!regular?.enabled?work:null].filter(Boolean):working?[work]:[];
+ const starts=[...visible.map(x=>x.start),...limits.map(x=>x.start)];
+ const ends=[...visible.map(x=>x.end),...limits.map(x=>x.end)];
  if(!starts.length)return [];
  const first=Math.min(...starts),last=Math.max(...ends);
  const breaks=working?work.breaks||[]:[];
+ const regularBreaks=regular?.enabled?regular.breaks||[]:[];
  const cuts=[...new Set([first,last,...(working?[work.start,work.end]:[]),
-  ...[...visible,...breaks,...blocked].flatMap(x=>[x.start,x.end])])].filter(x=>x>=first&&x<=last).sort((a,b)=>a-b);
+  ...[...visible,...breaks,...(overridden?regularBreaks:[]),...blocked].flatMap(x=>[x.start,x.end])])].filter(x=>x>=first&&x<=last).sort((a,b)=>a-b);
  const result=[];
  const inside=(x,start,end)=>x.start<end&&x.end>start;
  for(let i=1;i<cuts.length;i++){
   const start=cuts[i-1],end=cuts[i];
   const booking=visible.find(x=>inside(x,start,end))?.booking;
-  const kind=booking?'busy':breaks.some(x=>inside(x,start,end))?'break':
-   !working||start<work.start||end>work.end||blocked.some(x=>inside(x,start,end))?'off':'free';
+  const inBreak=breaks.some(x=>inside(x,start,end));
+  const outside=!working||start<work.start||end>work.end;
+  const locked=overridden&&(outside||(inBreak&&!regularBreaks.some(x=>inside(x,start,end))));
+  const kind=booking?({new:'pending',confirmed:'busy',completed:'done'})[booking.status]:
+   locked?'locked':inBreak?'break':outside||blocked.some(x=>inside(x,start,end))?'off':'free';
   const prev=result.at(-1);
-  if(prev?.kind===kind&&prev.booking===booking)prev.end=end;
-  else result.push({start,end,kind,booking});
+  if(prev?.kind===kind&&prev.booking===booking){prev.end=end;prev.onClosedTime ||= locked;}
+  else result.push({start,end,kind,booking,onClosedTime:locked});
  }
  return result;
 }
@@ -685,24 +697,28 @@ function renderDayAgenda(){
   intro.textContent=queueSources.bookings==='error'?'Не удалось загрузить записи.':'Проверяем записи на эту дату…';return;
  }
  if(!scheduleReady){intro.textContent='Рабочее расписание пока недоступно.';return;}
- const work=daySchedule(schedule,date),rows=dayAgendaSegments(date,work,bookings);
+ const work=daySchedule(schedule,date),regular=schedule?.days?.[weekday(date)],overridden=Object.hasOwn(schedule?.overrides??{},String(date));
+ const rows=dayAgendaSegments(date,work,bookings,regular,overridden);
  if(!rows.length){
   intro.textContent=!schedule?'Рабочее расписание ещё не настроено.':work?.enabled?'На этот день нет записей.':'На этот день нет рабочих часов и подтверждённых записей.';return;
  }
- intro.textContent='На шкале только подтверждённые записи. Перерывы и время, недоступное для записи, отмечены серым.';
+ intro.textContent='Все записи дня, кроме отменённых. Закрытые в настройках часы отмечены замком.';
  legend.hidden=false;
  const now=localNow(schedule?.utcOffsetMinutes??300);
- for(const {start,end,kind,booking} of rows){
+ for(const {start,end,kind,booking,onClosedTime} of rows){
   const slot=Math.max(Math.ceil(start/STEP),date===now.day?Math.floor(now.minute/STEP)+1:0);
   const clickable=kind==='free'&&!!schedule&&date>=now.day&&date<=now.day+365&&slot*STEP<end&&slot<48;
   const row=document.createElement(booking||clickable?'button':'div');
-  row.className='day-agenda-row agenda-'+(kind==='busy'?'busy':kind==='free'?'free':'off');
+  row.className='day-agenda-row agenda-'+(kind==='break'?'off':kind);
   row.style.setProperty('--span',Math.min(100,Math.round((end-start)*.75))+'px');
   const time=document.createElement('time'),name=document.createElement('strong'),detail=document.createElement('small');
   time.textContent=timeText(start)+'–'+timeText(end);
-  name.textContent=booking?(booking.serviceName||'Сеанс'):kind==='free'?'Свободно':kind==='break'?'Перерыв':'Недоступно';
+  name.textContent=booking?(booking.serviceName||'Сеанс'):kind==='free'?'Свободно':kind==='break'?'Перерыв':kind==='locked'?'Запись закрыта':'Недоступно';
+  if(kind==='locked')name.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>');
   const h=Math.floor((end-start)/60),m=(end-start)%60, duration=[h?h+' ч':'',m?m+' мин':''].filter(Boolean).join(' ');
-  detail.textContent=booking?(booking.name||'Подтверждена'):kind==='free'?(clickable?duration+' · Добавить запись':duration):'';
+  const statusLabel=({pending:'Ждёт подтверждения',busy:'Подтверждена',done:'✓ Выполнена'})[kind];
+  detail.textContent=booking?[statusLabel,booking.name,onClosedTime?'В закрытые часы':''].filter(Boolean).join(' · '):
+   kind==='locked'?'В настройках дня':kind==='free'?(clickable?duration+' · Добавить запись':duration):'';
   row.append(time,name);if(detail.textContent)row.append(detail);
   if(booking||clickable){row.type='button';row.onclick=booking?()=>openAgendaCard(booking.id):()=>openManual(null,null,{day:date,start:slot,end});}
   list.append(row);
