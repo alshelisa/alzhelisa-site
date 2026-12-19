@@ -12,7 +12,7 @@
 :root{--bg:#120a06;--bg2:#1c110a;--card:rgba(255,226,170,.05);--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--serif:'Cormorant Garamond',Georgia,serif;--sans:'Montserrat',system-ui,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:84px}
-body{background:var(--bg);color:var(--text);font-family:var(--sans);font-weight:300;line-height:1.6;overflow-x:hidden}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-weight:300;line-height:1.6;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;background:none;border:0}
 a{color:inherit;text-decoration:none}
 h1,h2,h3{font-family:var(--serif);font-weight:500}
@@ -53,7 +53,7 @@ section{padding:96px 0;position:relative}
 
 <!-- ШАПКА -->
 <style>
-header{position:relative;z-index:50;background:rgba(18,10,6,.96);border-bottom:1px solid rgba(232,181,104,.18)}
+header#top-bar{position:sticky;top:0;z-index:50;background:rgba(18,10,6,.96);border-bottom:1px solid rgba(232,181,104,.18)}
 .bar{display:flex;align-items:center;justify-content:space-between;height:78px;gap:20px}
 .mark{display:flex;align-items:center}
 .mark svg{width:60px}
@@ -216,7 +216,15 @@ input.bad,select.bad{border-color:#e07a5f}
 <!-- О СТУДИИ -->
 <style>
 #about{background:radial-gradient(ellipse 50% 60% at 85% 40%,rgba(180,110,40,.18),transparent 70%),#140b06}
-.about{display:grid;grid-template-columns:1.2fr 1fr;gap:56px;align-items:center}
+.about{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:"intro facts" "docs docs";gap:32px 56px;align-items:center}
+.about-intro{grid-area:intro}.about .facts{grid-area:facts}
+.about-documents{grid-area:docs;min-width:0}
+.about-documents h3{color:var(--gold);font-size:clamp(24px,3vw,32px);margin-bottom:12px}
+.az-documents-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(10px,2vw,20px)}
+.az-documents-grid .az-document-link{display:grid;place-items:center;aspect-ratio:4/5;padding:6px}
+.az-documents-grid .az-document-link img{object-fit:contain;object-position:center}
+.az-documents-grid .az-document-link:hover img{transform:none}
+@media(max-width:620px){.az-documents-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .about p{color:#d6c3a8;margin-bottom:16px;font-size:16px}
 .about h2{font-size:clamp(34px,4.4vw,48px);font-style:italic;margin-bottom:18px}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
@@ -228,11 +236,11 @@ input.bad,select.bad{border-color:#e07a5f}
 .vals{list-style:none;margin:20px 0 26px;display:grid;gap:10px}
 .vals li{display:flex;gap:12px;align-items:flex-start;color:#d6c3a8}
 .vals li::before{content:"✦";color:var(--gold);font-size:13px;margin-top:5px}
-@media(max-width:820px){.about{grid-template-columns:1fr;gap:36px}}
+@media(max-width:820px){.about{grid-template-columns:minmax(0,1fr);grid-template-areas:"intro" "docs" "facts";gap:28px}}
 </style>
 <section id="about">
  <div class="wrap about">
-  <div>
+  <div class="about-intro">
    <h2 class="gold" id="about-title">О студии</h2>
    <p id="about-description">Alzhelisa — тихое место в вашем городе, где можно выдохнуть. Мы создали студию только для женщин, чтобы здесь было спокойно, уютно и по-настоящему безопасно.</p>
    <ul class="vals" id="about-benefits">
@@ -242,6 +250,15 @@ input.bad,select.bad{border-color:#e07a5f}
     <li>Всегда только женщины — и мастера, и гости</li>
    </ul>
    <button class="btn" data-book>Записаться к нам</button>
+  </div>
+  <div class="about-documents" aria-labelledby="about-documents-title">
+   <h3 id="about-documents-title">Дипломы и сертификаты</h3>
+   <div class="az-documents-grid" data-gallery-group>
+   <figure class="az-gallery-card"><a href="./studio-document-1.webp" class="az-gallery-link az-document-link" data-caption="Документ 1" aria-label="Открыть документ 1"><img alt="Документ об образовании или профессиональном обучении, 1 из 4" src="./studio-document-1.webp" width="1250" height="899" loading="lazy" decoding="async"></a></figure>
+   <figure class="az-gallery-card"><a href="./studio-document-2.webp" class="az-gallery-link az-document-link" data-caption="Документ 2" aria-label="Открыть документ 2"><img alt="Документ об образовании или профессиональном обучении, 2 из 4" src="./studio-document-2.webp" width="891" height="1250" loading="lazy" decoding="async"></a></figure>
+   <figure class="az-gallery-card"><a href="./studio-document-3.webp" class="az-gallery-link az-document-link" data-caption="Документ 3" aria-label="Открыть документ 3"><img alt="Документ об образовании или профессиональном обучении, 3 из 4" src="./studio-document-3.webp" width="891" height="1250" loading="lazy" decoding="async"></a></figure>
+   <figure class="az-gallery-card"><a href="./studio-document-4.webp" class="az-gallery-link az-document-link" data-caption="Документ 4" aria-label="Открыть документ 4"><img alt="Документ об образовании или профессиональном обучении, 4 из 4" src="./studio-document-4.webp" width="885" height="1250" loading="lazy" decoding="async"></a></figure>
+   </div>
   </div>
   <div class="facts" id="about-facts" aria-label="Студия в цифрах">
    <div class="fact"><b class="gold" >5</b><span>лет заботы</span></div>
@@ -258,7 +275,7 @@ input.bad,select.bad{border-color:#e07a5f}
  <div class="wrap">
   <h2 class="sec-title gold">Галерея</h2>
   <p class="sec-sub">Кабинет и детали, которые создают атмосферу студии.</p>
-  <div class="az-gallery-grid">
+  <div class="az-gallery-grid" data-gallery-group>
 <figure class="az-gallery-card az-gallery-massage"><a class="az-gallery-link" href="./gallery-massage.webp" aria-label="Открыть фото: Массаж в студии" data-caption="Массаж в студии" title="Иллюстрация сеанса"><img src="./gallery-massage.webp" alt="Иллюстрация сеанса: массажист у стола в кабинете Alzhelisa" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card az-gallery-tea"><a class="az-gallery-link" href="./gallery-tea.webp" aria-label="Открыть фото: Чайная пауза" data-caption="Чайная пауза"><img src="./gallery-tea.webp" alt="Чайный набор и бутоны роз на подносе" width="1152" height="1536" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card az-gallery-studio"><a class="az-gallery-link" href="./gallery-studio.webp" aria-label="Открыть фото: Массажный кабинет" data-caption="Массажный кабинет"><img src="./gallery-studio.webp" alt="Массажный стол, мягкий свет и светлые шторы в кабинете" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
@@ -657,8 +674,8 @@ $('#certForm').addEventListener('submit',async function(e){
 (() => {
  const modal=document.getElementById('az-gallery-view');
  if(!modal||typeof modal.showModal!=='function')return;
- const links=Array.from(document.querySelectorAll('.az-gallery-link')),full=modal.querySelector('img');
- let current=0,opener=null;
+ const full=modal.querySelector('img');
+ let links=[],current=0,opener=null;
  function show(index){
   current=(index+links.length)%links.length;
   const link=links[current];
@@ -666,9 +683,9 @@ $('#certForm').addEventListener('submit',async function(e){
   modal.querySelector('h3').textContent=link.dataset.caption;
   modal.querySelector('[data-count]').textContent=(current+1)+' / '+links.length;
  }
- links.forEach((link,index)=>link.addEventListener('click',e=>{
+ document.querySelectorAll('[data-gallery-group] .az-gallery-link').forEach(link=>link.addEventListener('click',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
-  e.preventDefault();opener=link;show(index);modal.showModal();
+  e.preventDefault();opener=link;links=Array.from(link.closest('[data-gallery-group]').querySelectorAll('.az-gallery-link'));show(links.indexOf(link));modal.showModal();
  }));
  modal.querySelector('[data-close]').onclick=()=>modal.close();
  modal.querySelectorAll('[data-offset]').forEach(b=>b.onclick=()=>show(current+Number(b.dataset.offset)));
