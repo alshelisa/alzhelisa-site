@@ -66,7 +66,17 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 @media(max-width:700px){.grid,.row{grid-template-columns:1fr}}
  
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.cal-head button{padding:8px 15px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.cal-grid .dow{text-align:center;font-size:12px;color:var(--muted)}
-.cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px}.cal-grid button.work{background:#253521;border-color:#658b62}.cal-grid button.off{background:#322019;color:#be998a}.cal-grid button.has-bookings{border-color:var(--gold);background:#48341d}.cal-grid button small{font-size:10px;color:var(--gold)}.cal-grid button:disabled{cursor:default;opacity:.4}.cal-legend{font-size:12px;color:var(--muted);margin:10px 0}.move-form{display:grid;gap:10px;margin:8px 0}.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
+.cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.calendar-work{background:#223125;border-color:#4a6550}.cal-grid button.calendar-partial{background:#332819;border-color:#795932}.cal-grid button.calendar-off{background:#24221f;border-color:#514941;color:#c7bdb2}
+.cal-grid button:disabled{cursor:default;opacity:1}.cal-grid button:disabled .cal-day-num{opacity:.68}
+.cal-day-line{display:inline-flex;gap:4px;align-items:center;justify-content:center}.cal-day-symbol{display:inline-flex;flex:none;align-items:center;justify-content:center;width:12px;height:12px;color:var(--cal-tone)}
+.calendar-work{--cal-tone:#a9d6aa}.calendar-partial{--cal-tone:#f2b971}.calendar-off{--cal-tone:#b3a99e}
+.cal-day-symbol.dot::before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}.calendar-off .cal-day-symbol.dot::before{height:2px;width:8px;border-radius:2px}.cal-day-symbol svg{width:100%;height:100%;display:block}
+.cal-grid button small{font-size:10px;color:#ffdc9d;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1px 4px;line-height:1.05;text-align:center;max-width:100%;font-variant-numeric:tabular-nums}
+.cal-count-main,.cal-count-course{white-space:nowrap}.cal-count-main{background:#4c361f;padding:2px 4px;border-radius:6px}.cal-count-course{color:#d9c1a0}
+.cal-legend{font-size:12px;color:#bfaa92;margin:10px 0;display:flex;gap:6px 12px;flex-wrap:wrap}.cal-legend>span{display:inline-flex;align-items:center;gap:4px}
+.cal-grid button:focus-visible{outline:2px solid #d3e4ff;outline-offset:1px}
+@media(max-width:380px){.cal-day-line{gap:2px}.cal-day-symbol{width:9px;height:9px}.cal-count-main{padding:2px}.cal-grid button small{font-size:9px}}
+.move-form{display:grid;gap:10px;margin:8px 0}.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
 @media(max-width:480px){.cal-grid{gap:3px}.cal-grid button{font-size:12px}.cal-grid button small{font-size:9px}.box{padding:14px}.cal-head button{padding:6px 10px}}
 .group-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.group-toolbar button{padding:9px 14px}.group-toolbar button[aria-pressed="true"]{background:#684218;color:#fff1d4;border-color:var(--gold)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);font-weight:600}.group-selected-mark{color:var(--gold);font-size:11px;line-height:1}.group-summary{overflow-wrap:anywhere}
 @media(max-width:480px){.group-toolbar button{font-size:12px;padding:8px 10px}.group-toolbar{gap:6px}}
@@ -160,7 +170,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <div id="newRequestsList"></div>
    </div>
    <div id="bookingCalendarView">
-   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend">Золотая рамка — есть действующие записи. Число — количество записей. К — сеансы курсов.</div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
+   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend" data-calendar-legend></div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
    <section id="dayAgenda" class="box day-agenda" aria-labelledby="dayAgendaHeading" hidden>
     <h3 id="dayAgendaHeading">Расписание дня</h3>
     <p class="msg" id="dayAgendaIntro"></p>
@@ -201,7 +211,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <div class="box">
      <div class="group-toolbar"><button id="multiDates" class="ghost" type="button" aria-pressed="false">Выбрать несколько дней</button><span id="selectionCount" role="status" class="msg hidden"></span></div>
      <div id="scheduleCalendar"></div>
-     <div class="cal-legend">Зелёный — рабочий день, коричневый — выходной, золотая рамка — выбранный день. Число — действующие записи.</div>
+     <div class="cal-legend" data-calendar-legend></div>
      <div id="groupActions" class="group-toolbar hidden"><button id="selectMonth" type="button" class="ghost">Выбрать весь месяц</button><button id="clearDates" type="button" class="ghost">Снять выделение</button><button id="daysOff" type="button">Назначить выходными</button></div>
      <p id="groupHint" class="msg hidden">Нажимайте даты для выбора или снятия выделения. Можно перейти в другой месяц.</p>
     </div>
@@ -455,7 +465,7 @@ function startAdminData(){
     schedule=value;scheduleReady=true;courses.render();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
-  },err=>{scheduleReady=false;renderDayAgenda();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
+  },err=>{scheduleReady=false;renderCalendars();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 let orphanBusy=false,orphanSeen=[];
 function knownOrphan(b){
@@ -725,6 +735,34 @@ function renderDayAgenda(){
  }
 }
 function monthOf(day){return dateText(day).slice(0,7);}
+const CAL_DAY_STATES={work:'Рабочий день',partial:'Часть часов закрыта',off:'Нерабочий день'};
+const CAL_LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>';
+function calendarDayState(model,day){
+ if(!model)return null;
+ const d=daySchedule(model,day);
+ if(!d?.enabled)return 'off';
+ if(!Object.hasOwn(model.overrides??{},String(day)))return 'work';
+ const regular=model.days?.[weekday(day)];
+ const baseline=regular?.enabled?regular.breaks||[]:[];
+ const extra=(d.breaks||[]).some(b=>{
+  let pos=b.start;
+  for(const interval of baseline){if(interval.end<=pos)continue;if(interval.start>pos)break;pos=Math.max(pos,interval.end);if(pos>=b.end)return false;}
+  return pos<b.end;
+ });
+ return extra||(regular?.enabled&&(d.start>regular.start||d.end<regular.end))?'partial':'work';
+}
+function calendarSymbol(state){
+ const el=document.createElement('span');el.className='cal-day-symbol'+(state==='partial'?'':' dot');el.setAttribute('aria-hidden','true');
+ if(state==='partial')el.innerHTML=CAL_LOCK;
+ return el;
+}
+for(const legend of document.querySelectorAll('[data-calendar-legend]')){
+ for(const [state,label] of Object.entries(CAL_DAY_STATES)){
+  const key=document.createElement('span');key.className='calendar-'+state;key.append(calendarSymbol(state),label);legend.append(key);
+ }
+ const count=document.createElement('span');count.textContent='Число — записи · К — сеансы курсов';legend.append(count);
+ const selected=document.createElement('span');selected.textContent='Золотая рамка — выбранная дата';legend.append(selected);
+}
 function calendar(id,month,selected,choose,shift,isSchedule){
  const host=$(id);host.replaceChildren();const first=parseDay(month+'-01'),dt=new Date(first*86400000),total=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate();
  const head=document.createElement('div');head.className='cal-head';
@@ -734,18 +772,32 @@ function calendar(id,month,selected,choose,shift,isSchedule){
  const go=n=>shift(new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+n,1)).toISOString().slice(0,7));
  prev.onclick=()=>go(-1);next.onclick=()=>go(1);head.append(prev,title,next);host.append(head);
  const grid=document.createElement('div');grid.className='cal-grid';
+ // The editor can show its draft; the booking calendar stays on the published hours.
+ const model=scheduleReady?(isSchedule?(draft||schedule||defaultSchedule()):schedule):null;
  for(const d of ['Пн','Вт','Ср','Чт','Пт','Сб','Вс']){const v=document.createElement('div');v.className='dow';v.textContent=d;grid.append(v);}
  for(let j=0;j<(weekday(first)+6)%7;j++)grid.append(document.createElement('div'));
  for(let i=0;i<total;i++){
   const day=first+i,btn=document.createElement('button'),count=bookings.filter(b=>b.day===day&&b.status!=='cancelled').length;
-  btn.type='button';btn.textContent=i+1;
-  if(isSchedule){const d=daySchedule(draft||schedule||defaultSchedule(),day);btn.classList.add(d?.enabled?'work':'off');btn.disabled=!scheduleReady||scheduleSaving||day<today()||day>today()+365;}
-  if(count){if(!isSchedule)btn.classList.add('has-bookings');const small=document.createElement('small');const kc=bookings.filter(b=>b.day===day&&b.courseId&&b.status!=='cancelled').length;small.textContent=count+' зап.'+(kc?' · К:'+kc:'');btn.append(small);}
+  btn.type='button';
+  const state=calendarDayState(model,day),line=document.createElement('span'),num=document.createElement('span');
+  btn.dataset.dayState=state||'unknown';
+  line.className='cal-day-line';num.className='cal-day-num';num.textContent=i+1;line.append(num);
+  if(state){btn.classList.add('calendar-'+state);line.append(calendarSymbol(state));}
+  btn.append(line);
+  if(isSchedule)btn.disabled=!scheduleReady||scheduleSaving||day<today()||day>today()+365;
+  const kc=count?bookings.filter(b=>b.day===day&&b.courseId&&b.status!=='cancelled').length:0;
+  if(count){
+   const small=document.createElement('small'),chip=document.createElement('span');
+   chip.className='cal-count-main';chip.textContent=count;small.append(chip);
+   if(kc){const course=document.createElement('span');course.className='cal-count-course';course.textContent='К:'+kc;small.append(course);}
+   btn.append(small);
+  }
   const isSelected=selected instanceof Set?selected.has(day):day===selected;
   if(isSelected){btn.classList.add('selected');if(isSchedule&&multiMode){const mark=document.createElement('span');mark.className='group-selected-mark';mark.textContent='✓';mark.setAttribute('aria-hidden','true');btn.append(mark);}}
-  if(isSchedule)btn.setAttribute('aria-pressed',String(isSelected));
+  btn.setAttribute('aria-pressed',String(isSelected));
   if(day===today())btn.classList.add('today');
-  btn.setAttribute('aria-label',displayDate(day)+', записей: '+count);btn.onclick=()=>choose(day);grid.append(btn);
+  const label=displayDate(day)+', записей: '+count+(kc?', сеансов курсов: '+kc:'')+(state?', '+CAL_DAY_STATES[state]:'');
+  btn.setAttribute('aria-label',label);btn.title=label;btn.onclick=()=>choose(day);grid.append(btn);
  }host.append(grid);
 }
 function renderCalendars(){
