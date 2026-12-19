@@ -142,6 +142,13 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <label>Статус<select id="bookingFilter"><option value="all">Все записи</option><option value="new">Новые</option><option value="confirmed">Подтверждённые</option><option value="completed">Выполненные</option><option value="cancelled">Отменённые</option></select></label>
    </div>
    <p class="msg" id="bookingMsg" role="status" aria-live="polite">Загружаю записи…</p>
+   <details id="orphanBookings" class="box">
+    <summary>Сеансы без курса или сертификата<span id="orphanCount"></span></summary>
+    <p class="msg">Здесь только сеансы, чьи карточки уже удалены. Перед удалением можно проверить список.</p>
+    <p id="orphanMsg" class="msg" role="status"></p>
+    <ul id="orphanList"></ul>
+    <button id="orphanClean" type="button" class="danger" disabled>Удалить эти сеансы</button>
+   </details>
    <div id="bookingList"></div>
    </div>
   </section>
@@ -198,7 +205,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </div>
 
 <script type="module">
-import {coursePanel} from './course-ui.js?v=6.11';
+import {coursePanel} from './course-ui.js?v=6.12';
 import {renderCertificatePreview, prepareCertificatePreview, downloadCertificate} from './certificate-pdf.js?v=6.10';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -206,7 +213,7 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup } from './booking.js?v=6.11';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.12';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -251,7 +258,7 @@ onAuthStateChanged(auth, user => {
   $('adminView').classList.toggle('hidden', !user);
   stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();
   for(const key of Object.keys(queueSources))queueSources[key]='loading';
-  queueBusy.clear();$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
+  queueBusy.clear();$('orphanMsg').textContent='';$('orphanBookings').open=false;$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
   if (user) {
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
@@ -420,7 +427,39 @@ function startAdminData(){
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
   },err=>{scheduleReady=false;manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
+let orphanBusy=false,orphanSeen=[];
+function knownOrphan(b){
+ return !!(b.courseId||b.certificateId)&&!(b.courseId&&b.certificateId)&&(
+  b.courseId?!courses.hasLiveCourse(b.courseId):!certOrders.some(c=>c.id===b.certificateId&&c.deletedAt==null));
+}
+function renderOrphans(){
+ const fresh=Object.values(queueSources).every(s=>s==='ready');
+ orphanSeen=fresh?bookings.filter(knownOrphan).sort((a,b)=>a.day-b.day||a.startSlot-b.startSlot):[];
+ $('orphanCount').textContent=fresh?' ('+orphanSeen.length+')':'';
+ $('orphanClean').disabled=!fresh||!orphanSeen.length||orphanBusy;
+ if(!$('orphanBookings').open)return;
+ const list=$('orphanList');list.replaceChildren();
+ const line=t=>{const li=document.createElement('li');li.textContent=t;list.append(li);};
+ if(!fresh){line('Сначала дождитесь актуальных данных по записям, курсам и сертификатам.');return;}
+ if(!orphanSeen.length){line('Сеансов без карточки нет.');return;}
+ for(const b of orphanSeen)line([displayDate(b.day)+' в '+slotText(b.startSlot),b.name||'Клиент',b.serviceName||'Сеанс',STATUS[b.status]||b.status,b.courseId?'Курс удалён':'Сертификат удалён'].join(' · '));
+}
+$('orphanBookings').ontoggle=renderOrphans;
+$('orphanClean').onclick=async()=>{
+ if(orphanBusy||!Object.values(queueSources).every(s=>s==='ready'))return;
+ const approved=orphanSeen.map(b=>b.id);
+ if(!approved.length||!confirm('Удалить показанные сеансы без курса или сертификата? Количество: '+approved.length+'. Это действие нельзя отменить.'))return;
+ orphanBusy=true;renderOrphans();
+ let removed=0,skipped=0,failed=0;
+ try{
+  for(const id of approved){
+   try{if(await removeBooking(id,{onlyOrphan:true}))removed++;else skipped++;}catch{failed++;}
+  }
+  $('orphanMsg').textContent='Удалено: '+removed+(skipped?' · Уже удалены или снова привязаны: '+skipped:'')+(failed?' · Не удалось удалить: '+failed+'. Можно повторить.':' ✓');
+ }finally{orphanBusy=false;renderOrphans();}
+};
 function renderBookings(){
+  renderOrphans();
   const count=bookings.filter(b=>b.status==='new').length;
   $('newCount').textContent=count;$('newCount').classList.toggle('hidden',!count);
   const q=$('bookingSearch').value.trim().toLocaleLowerCase('ru'), digits=q.replace(/\D/g,''), filter=$('bookingFilter').value;
@@ -454,7 +493,7 @@ function renderBookings(){
       const btn=document.createElement('button');btn.type='button';btn.className=cls;btn.textContent=title;btn.disabled=busyActions.has(b.id);
       btn.addEventListener('click',async()=>{
         if(busyActions.has(b.id))return;
-        if(action==='delete'&&!confirm('Удалить запись? Это освободит её время.'))return;
+        if(action==='delete'&&!confirm(b.courseId||b.certificateId?'Удалить только этот сеанс? Карточка курса или сертификата останется.':'Удалить запись? Это освободит её время.'))return;
         if(action==='cancelled'&&!confirm('Отменить запись и освободить время?'))return;
         busyActions.add(b.id);renderBookings();
         try{await changeBooking(b.id,action);bookingMessage('Изменения сохранены ✓');}
@@ -474,7 +513,7 @@ function renderBookings(){
        }catch(e){bookingMessage(e.certificateWarning?warningText(e.certificateWarning)+' Проверьте остаток и повторите.':e.message,true);}finally{busyActions.delete(b.id);renderBookings();}};actions.append(restore);
     }
     if(['new','confirmed'].includes(b.status)){const move=document.createElement('button');move.type='button';move.className='ghost';move.textContent='Перенести';move.onclick=()=>openMove(b);actions.append(move);}
-    if(!b.courseId&&!b.certificateId)add('delete','Удалить','danger');$('bookingList').append(el);
+    add('delete','Удалить','danger');$('bookingList').append(el);
   });
 }
 $('bookingSearch').addEventListener('input',renderBookings);
@@ -881,7 +920,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;if(key==='contacts'){certContact=null;renderCerts();}$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderNewRequests();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};
@@ -932,7 +971,14 @@ function renderCertificateVisits(card,c){
  for(const b of rows){
   const row=document.createElement('div');row.className='cert-session';
   const label=document.createElement('span');label.textContent=[displayDate(b.day)+' в '+slotText(b.startSlot),b.serviceName,rub(b.certificateCostCents),STATUS[b.status]||b.status].join(' · ');row.append(label);
-  linkButton(row,'В календаре',()=>openCertificateBooking(b));box.append(row);
+  linkButton(row,'В календаре',()=>openCertificateBooking(b));
+  const del=linkButton(row,'Удалить сеанс',async()=>{
+   if(busyActions.has(b.id)||!confirm('Удалить только этот сеанс? Сертификат останется.'))return;
+   busyActions.add(b.id);renderCerts();
+   try{await removeBooking(b.id);$('certMsg').textContent='Сеанс удалён ✓';}
+   catch(e){$('certMsg').textContent=e.message;}finally{busyActions.delete(b.id);renderCerts();}
+  });
+  del.className='danger';del.disabled=busyActions.has(b.id);box.append(row);
  }
  card.querySelector('.actions').before(box);
 }

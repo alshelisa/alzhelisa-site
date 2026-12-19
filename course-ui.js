@@ -1,7 +1,7 @@
 // Vanilla DOM: names, contacts and history are text, never injected markup.
 import {buyCourse,updateTerm,closeCourse,isNewCourse,acceptCourse} from './courses.js';
 import {courseType,states,status,totals,numberVisits,matchesCourse} from './course-model.js';
-import {dateText,displayDate,parseDay,slotText,STATUS,changeBooking} from './booking.js';
+import {dateText,displayDate,parseDay,slotText,STATUS,changeBooking} from './booking.js?v=6.12';
 import {attachPhoneMask,PHONE_PREFIX} from './phone.js';
 import {db} from './fb.js';
 import {collection,doc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -84,7 +84,9 @@ export function coursePanel(env){
   detail.append(el('h4','Сеансы'));const labels=visitLabels(),bs=env.bookings().filter(b=>b.courseId===c.id).sort((a,b)=>a.day-b.day||a.startSlot-b.startSlot);
   if(!bs.length)detail.append(el('p','Сеансов пока нет.','msg'));
   for(const b of bs){const line=el('div',null,'course-line');line.append(el('p',[labels.get(b.id),displayDate(b.day),slotText(b.startSlot),STATUS[b.status]].filter(Boolean).join(' · ')));
-   if(!c.deletePhase&&['new','confirmed'].includes(b.status)){line.append(btn('Перенести',()=>env.move(b)),btn('Отменить',()=>{if(confirm('Отменить этот сеанс?'))run(()=>changeBooking(b.id,'cancelled'));}),btn('Отметить выполненным',()=>run(()=>changeBooking(b.id,'completed'))));}detail.append(line);}
+   if(!c.deletePhase&&['new','confirmed'].includes(b.status)){line.append(btn('Перенести',()=>env.move(b)),btn('Отменить',()=>{if(confirm('Отменить этот сеанс?'))run(()=>changeBooking(b.id,'cancelled'));}),btn('Отметить выполненным',()=>run(()=>changeBooking(b.id,'completed'))));}
+   if(!c.deletePhase){const del=btn('Удалить сеанс',()=>{if(confirm('Удалить только этот сеанс? Курс останется.'))run(()=>changeBooking(b.id,'delete'));});del.className='danger';del.disabled=running;line.append(del);}
+   detail.append(line);}
   detail.append(el('h4','История оплаты и продлений'));
   for(const v of [...events].sort((a,b)=>(a.at?.seconds||0)-(b.at?.seconds||0))){const when=v.at?.seconds?new Date(v.at.seconds*1000).toLocaleDateString('ru-RU')+': ':'';detail.append(el('p',when+(v.action==='pay'?'Оплата подтверждена; до '+displayDate(v.end):displayDate(v.from)+' → '+displayDate(v.end)+(v.reason?' · '+v.reason:'')),'msg'));}
  }
@@ -95,5 +97,5 @@ export function coursePanel(env){
  }
  $('newCourse').onclick=()=>{try{purchase(env.services(),()=>say('Курс добавлен ✓'));}catch(e){say(e.message);}};filter.onchange=render;search.addEventListener('input',render);
  function clear(){stop?.();logStop?.();stop=logStop=null;clearInterval(timer);rows=[];sel=null;events=[];search.value='';filter.value='';list.replaceChildren();detail.replaceChildren();say('');document.querySelectorAll('dialog.course-dialog').forEach(d=>d.close());}
- return {visitLabels,showList(){if(sel!==null)show(null);},newRequests:()=>rows.filter(c=>!c.deletePhase&&isNewCourse(c)),isDeleting:id=>rows.some(c=>c.id===id&&['verify','ready'].includes(c.deletePhase)),isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null||c.deletePhase)),start(){clear();stop=onSnapshot(collection(db,'courses'),{includeMetadataChanges:true},snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.(snap.metadata.fromCache?'stale':'ready');},e=>{rows=[];render();env.onChange?.('error');say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
+ return {visitLabels,showList(){if(sel!==null)show(null);},newRequests:()=>rows.filter(c=>!c.deletePhase&&isNewCourse(c)),hasLiveCourse:id=>rows.some(c=>c.id===id&&c.deletedAt==null),isDeleting:id=>rows.some(c=>c.id===id&&['verify','ready'].includes(c.deletePhase)),isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null||c.deletePhase)),start(){clear();stop=onSnapshot(collection(db,'courses'),{includeMetadataChanges:true},snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.(snap.metadata.fromCache?'stale':'ready');},e=>{rows=[];render();env.onChange?.('error');say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
 }

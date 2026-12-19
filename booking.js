@@ -189,7 +189,50 @@ export async function createBooking(input) {
     return booking.id;
   });
 }
+export async function removeBooking(id,{onlyNew=false,onlyOrphan=false}={}){
+  const ref=doc(db,'bookings',id);
+  return runTransaction(db,async tx=>{
+    const snap=await tx.get(ref);
+    if(!snap.exists()){if(onlyOrphan)return false;throw Error('Запись уже удалена.');}
+    const b=snap.data(),isCourse=!!b.courseId;
+    if(b.courseId&&b.certificateId)throw Error('У сеанса две связи. Удаление остановлено.');
+    if(onlyNew&&(b.status!=='new'||b.courseId||b.certificateId))throw Error('Эта заявка уже обработана.');
+    const parentId=b.courseId||b.certificateId;
+    const parentRef=parentId?doc(db,isCourse?'courses':'certificates',parentId):null;
+    const parent=parentRef?(await tx.get(parentRef)).data():null;
+    const orphan=!!parentRef&&(!parent||parent.deletedAt!=null);
+    if(onlyOrphan&&!orphan)return false;
+    if(parent?.deletePhase&&!orphan)throw Error('Сначала завершите удаление карточки.');
+    const planned=['new','confirmed'].includes(b.status)?1:0,completed=b.status==='completed'?1:0;
+    let changes=null;
+    if(parentRef&&!orphan){
+      if(isCourse&&(planned||completed)){
+        if(parent.planned<planned||parent.completed<completed)throw Error('Счётчик сеансов курса изменился.');
+        changes={planned:parent.planned-planned,completed:parent.completed-completed,lastRemovedVisitId:id};
+      }
+      if(!isCourse){
+        const cents=(planned||completed)?b.certificateCostCents:0;
+        if(!Number.isSafeInteger(cents)||cents<0||parent.sessionUsedCents<cents||parent.sessionPlanned<planned||!(parent.sessionCount>0))throw Error('Остаток или счётчик сертификата изменился.');
+        changes={sessionUsedCents:parent.sessionUsedCents-cents,sessionPlanned:parent.sessionPlanned-planned,sessionCount:parent.sessionCount-1};
+      }
+    }
+    const parts=portions(b.day,b.startSlot,b.slotCount);
+    const refs=parts.map(p=>doc(db,'busy',String(p.day)));
+    const occupied=await Promise.all(refs.map(r=>tx.get(r)));
+    occupied.forEach((ss,i)=>{
+      if(!ss.exists())return;
+      const slots=readBusy(ss),p=parts[i];let changed=false;
+      for(let j=p.start;j<p.end;j++)if(slots[j]===id){slots[j]='';changed=true;}
+      if(changed)tx.set(refs[i],{slots,lastBookingId:''});
+    });
+    if(changes)tx.update(parentRef,changes);
+    tx.delete(ref);
+    return true;
+  });
+}
+
 export async function changeBooking(id,action,{onlyNew=false}={}) {
+  if(action==='delete')return removeBooking(id,{onlyNew});
   const ref=doc(db,'bookings',id);
   return runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
@@ -201,17 +244,16 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
     const certRef=b.certificateId?doc(db,'certificates',b.certificateId):null;
     const cert=certRef?(await tx.get(certRef)).data():null;
     if(certRef){
-      if(action==='delete')throw Error('Сеансы по сертификату сохраняются в истории.');
       if(!cert||!certificateCanBook(cert)||b.status!=='confirmed'||!(cert.sessionPlanned>0)||!(cert.sessionUsedCents>=b.certificateCostCents))throw Error('Состояние сеанса или сертификата изменилось.');
     }
-    if(cr){if(!c)throw Error('Курс не найден.');if(c.deletePhase)throw Error('Курс удаляется.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
+    if(cr){if(!c)throw Error('Курс не найден.');if(c.deletePhase)throw Error('Курс удаляется.');totals(c);if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
     if(action==='confirmed'||action==='completed'){
       if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
       if(cr&&action==='completed')tx.update(cr,{planned:c.planned-1,completed:c.completed+1});
       if(certRef&&action==='completed')tx.update(certRef,{sessionPlanned:cert.sessionPlanned-1});
       tx.update(ref,{status:action});return;
     }
-    if(action!=='cancelled'&&action!=='delete')throw Error('Неизвестное действие.');
+    if(action!=='cancelled')throw Error('Неизвестное действие.');
     if(action==='cancelled'&&!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
     const parts=portions(b.day,b.startSlot,b.slotCount);
     const refs=parts.map(p=>doc(db,'busy',String(p.day)));
@@ -224,7 +266,7 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
     });
     if(cr)tx.update(cr,{planned:c.planned-1});
     if(certRef)tx.update(certRef,{sessionPlanned:cert.sessionPlanned-1,sessionUsedCents:cert.sessionUsedCents-b.certificateCostCents});
-    if(action==='delete')tx.delete(ref);else tx.update(ref,{status:'cancelled',previousStatus:b.status});
+    tx.update(ref,{status:'cancelled',previousStatus:b.status});
   });
 }
 
