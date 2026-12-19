@@ -11,13 +11,29 @@ const latest = new WeakMap();
 let background;
 const value = input => String(input ?? '').trim();
 
+export async function withPdfDeadline(work,ms,message){
+ let timer;
+ try{
+  return await Promise.race([
+   new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(message)),ms);}),
+   Promise.resolve().then(work)
+  ]);
+ }finally{clearTimeout(timer);}
+}
+
 function artwork() {
  if (!background) {
   background = new Promise((resolve, reject) => {
    const img = new Image();
-   img.onload = () => resolve(img);
-   img.onerror = () => reject(new Error('Не удалось загрузить логотип сертификата. Обновите страницу и повторите попытку.'));
-   img.src = ART.href;
+   const finish=error=>{
+    clearTimeout(timer);
+    img.onload=img.onerror=null;
+    if(error)reject(error);else resolve(img);
+   };
+   const timer=setTimeout(()=>finish(new Error('Логотип сертификата не загрузился за 8 секунд. Попробуй скачать PDF ещё раз.')),8000);
+   img.onload=()=>finish();
+   img.onerror=()=>finish(new Error('Не удалось загрузить логотип сертификата. Обновите страницу и повторите попытку.'));
+   img.src=ART.href;
   }).catch(error => {background = null; throw error;});
  }
  return background;
@@ -82,7 +98,13 @@ export async function renderCertificate(canvas, input) {
  const data = certificateData(input);
  const request = {};
  latest.set(canvas, request);
- const [img] = await Promise.all([artwork(), document.fonts?.ready]);
+ const type=document.fonts;
+ const fonts=type?.load?withPdfDeadline(()=>Promise.all([
+  type.load('bold 16px "Cormorant Garamond"','Сертификат Для '+data.recipient),
+  type.load('16px "Cormorant Garamond"','1234567890 ₽'),
+  type.load('italic 16px "Cormorant Garamond"',data.wish||'Пожелание')
+ ]),1500,'Шрифты не успели загрузиться.').catch(()=>{}):null;
+ const [img]=await Promise.all([artwork(),fonts]);
  if (latest.get(canvas) !== request) return;
  drawCertificate(canvas,data,img,WIDTH,HEIGHT);
 }
@@ -185,9 +207,8 @@ export async function buildCertificatePdf(input) {
  return pdfFromJpeg(new Uint8Array(await jpeg.arrayBuffer()));
 }
 
-export async function downloadCertificate(data) {
- const pdf = await buildCertificatePdf(data);
- const name = value(data.number).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,75);
+export function saveCertificatePdf(pdf, number) {
+ const name = value(number).replace(/[^A-Za-z0-9_-]/g,'-').slice(0,75);
  const url = URL.createObjectURL(pdf);
  const a = document.createElement('a');
  a.href = url; a.download = 'Alzhelisa-' + name + '.pdf';

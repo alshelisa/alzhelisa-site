@@ -246,7 +246,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js?v=6.12';
-import {renderCertificatePreview, prepareCertificatePreview, downloadCertificate} from './certificate-pdf.js?v=6.10';
+import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.18';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db, auth } from './fb.js';
@@ -1068,11 +1068,12 @@ async function openManual(course,certificate=null,preferred=null){
 
 /* ---------- контакты, о студии, сертификаты ---------- */
 let extraStops=[],certOrders=[],certReady=false,certBusy=new Set(),cmsReady={contacts:false,about:false},cmsDirty={contacts:false,about:false};
+const certPdfJobs=new Map(),certPdfMessages=new Map();
 let contactOriginalPhone='',contactPhoneEdited=false,certContact=null,certPreviewId=null,certPreviewCache=null;
 attachPhoneMask($('contactPhone'));$('contactPhone').addEventListener('input',()=>{contactPhoneEdited=true;$('legacyPhoneHint').classList.add('hidden');});
 const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactMap',telegram:'contactTelegram',whatsapp:'contactWhatsapp',vk:'contactVk'};
 function stopExtra(){
- closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();certContact=null;certPreviewId=null;certPreviewCache=null;cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
+ closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();certPdfJobs.clear();certPdfMessages.clear();certContact=null;certPreviewId=null;certPreviewCache=null;cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
  $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
  draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
 }
@@ -1242,13 +1243,37 @@ function addCertificateControls(card,c){
   const pay=withBusy(()=>payCertificate(c.id),'Оплата подтверждена. Можно скачать PDF.');
   button('Подтвердить оплату',()=>{if(confirm('Оплата действительно получена? После подтверждения можно будет выдать сертификат.'))pay();});
  }
- const download=withBusy(async()=>{
-  const snap=await getDocFromServer(doc(db,'certificates',c.id));
-  if(!snap.exists()||snap.data().status==='cancelled'||!certificatePaid(snap.data()))throw Error('Сертификат недоступен: заказ отменён или оплата не подтверждена.');
-  await downloadCertificate(certificateData({...snap.data(),id:snap.id}));
- },'Сертификат A5 подготовлен к скачиванию.');
- const exportBtn=button('Скачать PDF A5',download);
- exportBtn.disabled ||= !paid||cancelled||!contactsReady(data);
+ const pdfJob=certPdfJobs.get(c.id);
+ const download=async()=>{
+  if(certPdfJobs.has(c.id)||certBusy.has(c.id))return;
+  const job={label:'Проверяю статус сертификата…'};
+  certPdfJobs.set(c.id,job);certPdfMessages.delete(c.id);renderCerts();
+  const active=()=>certPdfJobs.get(c.id)===job;
+  const eligible=certificate=>certificate&&!certificate.deletePhase&&certificate.status!=='cancelled'&&certificatePaid(certificate);
+  try{
+   const snap=await withPdfDeadline(()=>getDocFromServer(doc(db,'certificates',c.id)),10000,
+    'Не дождалась ответа Firebase. Проверь соединение и попробуй скачать PDF ещё раз.');
+   if(!active())return;
+   const record=snap.exists()?snap.data():null;
+   if(!eligible(record))throw Error('Сертификат недоступен: заказ удалён, отменён или оплата не подтверждена.');
+   const fresh=certificateData({...record,id:snap.id});
+   job.label='Готовлю PDF A5…';renderCerts();
+   const pdf=await withPdfDeadline(()=>buildCertificatePdf(fresh),15000,
+    'Не удалось собрать PDF за 15 секунд. Попробуй скачать ещё раз.');
+   if(!active())return;
+   if(certBusy.has(c.id)||!eligible(certOrders.find(order=>order.id===c.id)))
+    throw Error('Заказ изменился во время подготовки PDF. Проверь его статус и повтори скачивание.');
+   saveCertificatePdf(pdf,fresh.number);
+   certPdfMessages.set(c.id,'Файл PDF A5 отправлен в загрузки браузера.');
+  }catch(e){if(active())certPdfMessages.set(c.id,e.message||'Не удалось скачать PDF. Попробуй ещё раз.');}
+  finally{if(active()){certPdfJobs.delete(c.id);renderCerts();}}
+ };
+ const exportBtn=button(pdfJob?.label||'Скачать PDF A5',download);
+ exportBtn.disabled ||= !!pdfJob||!paid||cancelled||!contactsReady(data);
+ if(pdfJob||certPdfMessages.has(c.id)){
+  const status=document.createElement('p');status.className='msg';status.setAttribute('role','status');
+  status.textContent=pdfJob?.label||certPdfMessages.get(c.id);actions.after(status);
+ }
  if(!cancelled&&!contactsReady(data)){
   const notice=document.createElement('p');notice.className='msg';
   notice.textContent='Для выпуска сертификата нужен сохранённый телефон и адрес салона в разделе «Контакты».';
