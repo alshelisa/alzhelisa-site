@@ -66,10 +66,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 @media(max-width:700px){.grid,.row{grid-template-columns:1fr}}
  
 .cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.cal-head button{padding:8px 15px}.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}.cal-grid .dow{text-align:center;font-size:12px;color:var(--muted)}
-.cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.calendar-work{background:#223125;border-color:#4a6550}.cal-grid button.calendar-partial{background:#332819;border-color:#795932}.cal-grid button.calendar-off{background:#24221f;border-color:#514941;color:#c7bdb2}
+.cal-grid button{border-radius:10px;min-width:0;padding:6px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:14px;background:transparent;border-color:var(--line)}.cal-grid button.calendar-work{background:#223125;border-color:#4a6550}.cal-grid button.calendar-off{background:#24221f;border-color:#514941;color:#c7bdb2}
 .cal-grid button:disabled{cursor:default;opacity:1}.cal-grid button:disabled .cal-day-num{opacity:.68}
 .cal-day-line{display:inline-flex;gap:4px;align-items:center;justify-content:center}.cal-day-symbol{display:inline-flex;flex:none;align-items:center;justify-content:center;width:12px;height:12px;color:var(--cal-tone)}
-.calendar-work{--cal-tone:#a9d6aa}.calendar-partial{--cal-tone:#f2b971}.calendar-off{--cal-tone:#b3a99e}
+.calendar-work{--cal-tone:#a9d6aa}.calendar-off{--cal-tone:#b3a99e}
 .cal-day-symbol.dot::before{content:"";width:6px;height:6px;background:currentColor;border-radius:50%}.calendar-off .cal-day-symbol.dot::before{height:2px;width:8px;border-radius:2px}.cal-day-symbol svg{width:100%;height:100%;display:block}
 .cal-grid button small{font-size:10px;color:#ffdc9d;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:1px 4px;line-height:1.05;text-align:center;max-width:100%;font-variant-numeric:tabular-nums}
 .cal-count-main,.cal-count-course{white-space:nowrap}.cal-count-main{background:#4c361f;padding:2px 4px;border-radius:6px}.cal-count-course{color:#d9c1a0}
@@ -253,7 +253,7 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.12';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.16';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -462,7 +462,7 @@ function startAdminData(){
     bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();
   },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
-    schedule=value;scheduleReady=true;courses.render();manualRefresh?.();
+    schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
   },err=>{scheduleReady=false;renderCalendars();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
@@ -518,6 +518,7 @@ function renderBookings(){
       <p><a href="tel:${esc(telephone)}">${esc(b.phone||'—')}</a></p>
       <p><strong>${esc(b.serviceName||'Услуга')}</strong> ${b.courseId?'<span class="course-badge">'+esc(courseVisitLabels.get(b.id)||'Сеанс курса')+'</span>':b.certificateId?'<span class="course-badge">По сертификату</span>':''}</p>
       <p>${esc(displayDate(b.day))} · ${esc(slotText(b.startSlot))} · ${esc(b.duration)} мин · ${b.courseId?'Входит в курс':esc(Number(b.price).toLocaleString('ru-RU'))+' ₽'}</p>
+      ${isNonWorkingDay(schedule,b.day)?'<p class="msg"><strong>В нерабочий день</strong></p>':''}
       ${b.note?'<p class="msg">Пожелания: '+esc(b.note)+'</p>':''}
       <div class="actions"></div>`;
     const actions=el.querySelector('.actions');
@@ -658,7 +659,7 @@ function openAgendaCard(id){
  card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
  agendaTargetTimer=setTimeout(()=>card.classList.remove('agenda-target'),2400);
 }
-function dayAgendaSegments(day,work,rows,regular,overridden){
+function dayAgendaSegments(day,work,rows,regular,overridden,individual){
  const visible=[], blocked=[];
  const add=(arr,start,end,extra={})=>{start=Math.max(0,start);end=Math.min(1440,end);if(start<end)arr.push({start,end,...extra});};
  for(const b of rows){
@@ -672,7 +673,7 @@ function dayAgendaSegments(day,work,rows,regular,overridden){
  }
  const working=work?.enabled;
  // For an overridden date, show explicitly closed edges of its customary workday.
- const limits=overridden?[working?work:null,regular?.enabled?regular:null,work&&!working&&!regular?.enabled?work:null].filter(Boolean):working?[work]:[];
+ const limits=overridden?[working?work:null,!individual&&regular?.enabled?regular:null,work&&!working&&(individual||!regular?.enabled)?work:null].filter(Boolean):working?[work]:[];
  const starts=[...visible.map(x=>x.start),...limits.map(x=>x.start)];
  const ends=[...visible.map(x=>x.end),...limits.map(x=>x.end)];
  if(!starts.length)return [];
@@ -708,7 +709,7 @@ function renderDayAgenda(){
  }
  if(!scheduleReady){intro.textContent='Рабочее расписание пока недоступно.';return;}
  const work=daySchedule(schedule,date),regular=schedule?.days?.[weekday(date)],overridden=Object.hasOwn(schedule?.overrides??{},String(date));
- const rows=dayAgendaSegments(date,work,bookings,regular,overridden);
+ const rows=dayAgendaSegments(date,work,bookings,regular,overridden,schedule?.mode==='individual');
  if(!rows.length){
   intro.textContent=!schedule?'Рабочее расписание ещё не настроено.':work?.enabled?'На этот день нет записей.':'На этот день нет рабочих часов и подтверждённых записей.';return;
  }
@@ -727,7 +728,7 @@ function renderDayAgenda(){
   if(kind==='locked')name.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>');
   const h=Math.floor((end-start)/60),m=(end-start)%60, duration=[h?h+' ч':'',m?m+' мин':''].filter(Boolean).join(' ');
   const statusLabel=({pending:'Ждёт подтверждения',busy:'Подтверждена',done:'✓ Выполнена'})[kind];
-  detail.textContent=booking?[statusLabel,booking.name,onClosedTime?'В закрытые часы':''].filter(Boolean).join(' · '):
+  detail.textContent=booking?[statusLabel,booking.name,isNonWorkingDay(schedule,date)?'В нерабочий день':onClosedTime?'В закрытые часы':''].filter(Boolean).join(' · '):
    kind==='locked'?'В настройках дня':kind==='free'?(clickable?duration+' · Добавить запись':duration):'';
   row.append(time,name);if(detail.textContent)row.append(detail);
   if(booking||clickable){row.type='button';row.onclick=booking?()=>openAgendaCard(booking.id):()=>openManual(null,null,{day:date,start:slot,end});}
@@ -735,25 +736,13 @@ function renderDayAgenda(){
  }
 }
 function monthOf(day){return dateText(day).slice(0,7);}
-const CAL_DAY_STATES={work:'Рабочий день',partial:'Часть часов закрыта',off:'Нерабочий день'};
-const CAL_LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>';
+const CAL_DAY_STATES={work:'Рабочий день',off:'Нерабочий день'};
 function calendarDayState(model,day){
  if(!model)return null;
- const d=daySchedule(model,day);
- if(!d?.enabled)return 'off';
- if(!Object.hasOwn(model.overrides??{},String(day)))return 'work';
- const regular=model.days?.[weekday(day)];
- const baseline=regular?.enabled?regular.breaks||[]:[];
- const extra=(d.breaks||[]).some(b=>{
-  let pos=b.start;
-  for(const interval of baseline){if(interval.end<=pos)continue;if(interval.start>pos)break;pos=Math.max(pos,interval.end);if(pos>=b.end)return false;}
-  return pos<b.end;
- });
- return extra||(regular?.enabled&&(d.start>regular.start||d.end<regular.end))?'partial':'work';
+ return daySchedule(model,day)?.enabled?'work':'off';
 }
 function calendarSymbol(state){
- const el=document.createElement('span');el.className='cal-day-symbol'+(state==='partial'?'':' dot');el.setAttribute('aria-hidden','true');
- if(state==='partial')el.innerHTML=CAL_LOCK;
+ const el=document.createElement('span');el.className='cal-day-symbol dot';el.setAttribute('aria-hidden','true');
  return el;
 }
 for(const legend of document.querySelectorAll('[data-calendar-legend]')){
@@ -1010,6 +999,9 @@ async function openManual(course,certificate=null,preferred=null){
   date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),preferred?.day??bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
   const priceLine=document.createElement('p');priceLine.className='msg';
   const warning=document.createElement('p');warning.setAttribute('role','alert');warning.className='msg err';warning.hidden=true;
+  const dayWarning=document.createElement('p');dayWarning.className='msg err';dayWarning.hidden=true;
+  dayWarning.textContent='Нерабочий день. Для клиентов дата закрыта; администратор может записать вручную после подтверждения.';
+  date.closest('label').after(dayWarning);
   let approved=null;
   const abandon=()=>{approved=null;warning.hidden=true;submit.textContent=certificate?'Назначить':'Добавить';};
   if(certificate){
@@ -1024,6 +1016,7 @@ async function openManual(course,certificate=null,preferred=null){
   let occupied={},generation=0,failed=false,saving=false;
   function render(){const old=slot.value,d=parseDay(date.value),svc=items.find(s=>s.id===service.value);slot.replaceChildren(new Option('Выберите время',''));submit.disabled=true;slot.disabled=true;
    if(saving)return;
+   dayWarning.hidden=!scheduleReady||!isNonWorkingDay(schedule,d);
    if(certificate){
     const live=certOrders.find(c=>c.id===certificate.id);
     if(!certificateCanBook(live)){msg.textContent='Сертификат недоступен для назначения.';return;}
@@ -1033,7 +1026,7 @@ async function openManual(course,certificate=null,preferred=null){
    if(!scheduleReady||!schedule||failed){msg.textContent='Не удалось проверить расписание или занятость.';return;}
    if(!svc){msg.textContent=preferred&&d===preferred.day?'Начало окна: '+slotText(preferred.start)+'. Выберите услугу, чтобы проверить время.':'Выберите услугу.';return;}
    if(!occupied[d]||!occupied[d+1]){msg.textContent='Проверяем свободное время…';return;}
-   const slots=course&&d>course.expiresDay?[]:availableSlots(schedule,d,svc.duration,occupied);slots.forEach(n=>slot.add(new Option(slotText(n),String(n))));if(slots.some(n=>String(n)===old))slot.value=old;
+   const slots=course&&d>course.expiresDay?[]:manualBookingSlots(schedule,d,svc.duration,occupied);slots.forEach(n=>slot.add(new Option(slotText(n),String(n))));if(slots.some(n=>String(n)===old))slot.value=old;
    const usePreference=preferred&&d===preferred.day&&!slot.value;
    if(usePreference){
     const candidate=slots.find(n=>n>=preferred.start&&n*STEP+svc.duration<=preferred.end);
@@ -1047,6 +1040,11 @@ async function openManual(course,certificate=null,preferred=null){
   form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value)return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
    const svc=items.find(s=>s.id===service.value);if(!svc)return;
    const input={...(course?{courseId:course.id}:{}),...(certificate?{certificateId:certificate.id,approvedCertificateExcess:approved}:{}),serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
+   const offDay=isNonWorkingDay(schedule,input.day);
+   if(offDay){
+    if(!confirm(displayDate(input.day)+' в '+slotText(input.startSlot)+' — нерабочий день. Всё равно записать клиента?'))return;
+    input.approvedOutsideWorkday=input.day;
+   }
    saving=true;Array.from(form.elements).forEach(el=>el.disabled=true);msg.textContent='Сохраняем запись…';
    let id;try{id=await createBooking(input);}catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);if(course)service.disabled=true;render();
     if(certificate&&err.certificateWarning){
@@ -1056,8 +1054,8 @@ async function openManual(course,certificate=null,preferred=null){
    }
    if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';return;}
    if(course){closeManual();return;}
-   try{await changeBooking(id,'confirmed');closeManual();bookingMessage('Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
-   bookingDate=preferred?parseDay(date.value):null;if(bookingDate!==null)bookingMonth=monthOf(bookingDate);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
+   try{if(!offDay)await changeBooking(id,'confirmed');closeManual();bookingMessage(offDay?'Запись в нерабочий день добавлена и подтверждена ✓':'Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
+   bookingDate=preferred||offDay?input.day:null;if(bookingDate!==null)bookingMonth=monthOf(bookingDate);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
   };
   document.body.append(dialog);dialog.showModal();watch();
  }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else if(certificate)$('certMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}

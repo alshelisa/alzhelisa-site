@@ -93,12 +93,22 @@ export function portions(day,slot,count) {
   if(end>48)parts.push({day:day+1,start:0,end:end-48});
   return parts;
 }
-export function availableSlots(schedule,day,duration,occupied,now=Date.now()) {
+export const isNonWorkingDay = (schedule,day) => !!schedule && Number.isInteger(day) && !daySchedule(schedule,day)?.enabled;
+function fitsOffDay(slot,duration){
+ return Number.isInteger(slot)&&slot>=0&&slot<48&&Number.isInteger(duration)&&duration>0&&slot+blockCount(duration)<=48;
+}
+export function availableSlots(schedule,day,duration,occupied,now=Date.now()){
+ return listAvailableSlots(schedule,day,duration,occupied,now,false);
+}
+export function manualBookingSlots(schedule,day,duration,occupied,now=Date.now()){
+ return listAvailableSlots(schedule,day,duration,occupied,now,isNonWorkingDay(schedule,day));
+}
+function listAvailableSlots(schedule,day,duration,occupied,now,offDay){
   if(!schedule||!Number.isInteger(day)||!Number.isInteger(duration)||duration<=0)return [];
   const local=localNow(schedule.utcOffsetMinutes,now);
   if(day<local.day||day>local.day+365)return [];
   return Array.from({length:48},(_,i)=>i).filter(slot=>
-    (day!==local.day||slot*STEP>local.minute) && fitsSchedule(schedule,day,slot,duration) &&
+    (day!==local.day||slot*STEP>local.minute) && (offDay?fitsOffDay(slot,duration):fitsSchedule(schedule,day,slot,duration)) &&
     portions(day,slot,blockCount(duration)).every(p=>{
       const slots=occupied[p.day];
       return Array.isArray(slots)&&slots.length===48&&slots.slice(p.start,p.end).every(x=>x==='');
@@ -160,7 +170,9 @@ export async function createBooking(input) {
     if(cr){if(raw.deletePhase)throw Error('Курс удаляется.');checkDay(raw,input.day,localNow(schedule.utcOffsetMinutes).day);if(input.serviceId!==raw.serviceId)throw Error('Услуга курса изменилась.');}
     const duration=Number(service.duration);
     const slot=Number(input.startSlot), day=Number(input.day), count=blockCount(duration);
-    if(!Number.isInteger(duration)||duration<1||!fitsSchedule(schedule,day,slot,duration))throw Error('Это время недоступно. Выберите другое.');
+    const offDay=isNonWorkingDay(schedule,day),approved=input.approvedOutsideWorkday===day;
+    if(approved&&!offDay)throw Error('Расписание изменилось: день теперь рабочий. Проверьте выбранное время и попробуйте снова.');
+    if(!Number.isInteger(duration)||duration<1||!(offDay?approved&&fitsOffDay(slot,duration):fitsSchedule(schedule,day,slot,duration)))throw Error('Это время недоступно. Выберите другое.');
     const now=localNow(schedule.utcOffsetMinutes);
     if(day<now.day||day>now.day+365||(day===now.day&&slot*STEP<=now.minute))throw Error('Выберите будущее время.');
     if(duration!==input.duration||service.name!==input.serviceName||service.price!==input.price)throw Error('Услуга изменилась. Выберите её заново.');
@@ -168,7 +180,7 @@ export async function createBooking(input) {
     if(name.length<2||name.length>100||!validPhone(phone)||note.length>1000)throw Error('Проверьте имя, телефон и пожелания.');
     const data={serviceId:input.serviceId,serviceName:service.name,duration,price:service.price,
       day,startSlot:slot,slotCount:count,utcOffsetMinutes:schedule.utcOffsetMinutes,
-      name,phone,note,status:'new',createdAt:serverTimestamp()};
+      name,phone,note,status:offDay?'confirmed':'new',createdAt:serverTimestamp(),...(offDay?{outsideWorkday:true}:{})};
     const cost=certRef?toCertificateCents(service.price):0;
     const used=certRef?certificateSpend(cert,cost,input.approvedCertificateExcess):0;
     const parts=portions(day,slot,count);
