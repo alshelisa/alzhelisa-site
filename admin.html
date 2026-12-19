@@ -86,6 +86,24 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
   .cert-sessions h4{margin:0 0 8px}
   .cert-session{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 0;border-top:1px solid var(--gold2)}
   .cert-session button{flex-shrink:0}
+/* Read-only daily timeline in the bookings calendar. */
+.day-agenda{margin:14px 0 18px}
+.day-agenda [hidden]{display:none!important}
+.day-agenda h3{margin:0 0 5px;color:var(--gold)}
+.day-agenda .msg{margin:0 0 10px}
+.day-agenda-legend{display:flex;gap:8px 17px;flex-wrap:wrap;color:#d0ba9f;font-size:12px;margin:9px 0 12px}
+.day-agenda-legend span::before{content:"";display:inline-block;margin-right:6px;width:8px;height:8px;border-radius:2px;background:var(--tone);vertical-align:1px}
+.day-agenda-row{display:grid;grid-template-columns:minmax(98px,auto) minmax(0,1fr) auto;align-items:center;text-align:left;gap:5px 13px;margin:0 0 4px;padding:7px 12px;width:100%;min-height:max(32px,var(--span));border:1px solid var(--edge);border-left:3px solid var(--tone);border-radius:9px;background:var(--fill);color:var(--text);font-size:14px}
+.day-agenda-row time,.day-agenda-row small{color:var(--tone);font-variant-numeric:tabular-nums}
+.day-agenda-row strong{overflow-wrap:anywhere}.day-agenda-row time{white-space:nowrap;font-weight:700}
+.day-agenda-row small{text-align:right;line-height:1.2}
+.day-agenda button:hover{background:var(--fill);border-color:var(--tone);box-shadow:inset 0 0 0 1px var(--tone)}
+.day-agenda button:focus-visible{outline:2px solid var(--tone);outline-offset:2px}
+.agenda-busy{--tone:#ffce86;--fill:#3a2716;--edge:#7d542c}
+.agenda-free{--tone:#aedbb3;--fill:#24372a;--edge:#42634c}
+.agenda-off{--tone:#c2b7ab;--fill:#302a24;--edge:#544c41}
+.booking-card.agenda-target{outline:2px solid #ffce86;outline-offset:3px}
+@media(max-width:530px){.day-agenda-row{grid-template-columns:auto minmax(0,1fr);font-size:13px;padding-left:8px;padding-right:8px;column-gap:9px}.day-agenda-row small{grid-column:2;text-align:left}}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -137,6 +155,12 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    </div>
    <div id="bookingCalendarView">
    <div class="box"><div id="bookingCalendar"></div><div class="cal-legend">Золотая рамка — есть действующие записи. Число — количество записей. К — сеансы курсов.</div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
+   <section id="dayAgenda" class="box day-agenda" aria-labelledby="dayAgendaHeading" hidden>
+    <h3 id="dayAgendaHeading">Расписание дня</h3>
+    <p class="msg" id="dayAgendaIntro"></p>
+    <div id="dayAgendaLegend" class="day-agenda-legend"><span class="agenda-busy">Подтверждённые записи</span><span class="agenda-free">Свободно</span><span class="agenda-off">Перерыв или недоступно</span></div>
+    <div id="dayAgendaList"></div>
+   </section>
    <div class="booking-tools">
     <label>Поиск<input id="bookingSearch" type="search" placeholder="Имя или телефон"></label>
     <label>Статус<select id="bookingFilter"><option value="all">Все записи</option><option value="new">Новые</option><option value="confirmed">Подтверждённые</option><option value="completed">Выполненные</option><option value="cancelled">Отменённые</option></select></label>
@@ -213,7 +237,7 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.12';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.12';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -264,7 +288,7 @@ onAuthStateChanged(auth, user => {
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
     startAdminData();startExtra();courses.start();
   } else {
-    services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();
+    services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
   }
 });
@@ -415,17 +439,17 @@ $('addBtn').addEventListener('click', () => {
 function bookingMessage(text,err=false){$('bookingMsg').textContent=text;$('bookingMsg').className='msg'+(err?' err':'')}
 function startAdminData(){
   bookingReady=false;scheduleReady=false;scheduleDirty=false;bookings=[];schedule=null;busyActions.clear();
-  bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
+  renderDayAgenda();bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
     bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();
-  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
+  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
-  },err=>{scheduleReady=false;manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
+  },err=>{scheduleReady=false;renderDayAgenda();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 let orphanBusy=false,orphanSeen=[];
 function knownOrphan(b){
@@ -603,6 +627,87 @@ function renderNewRequests(){
 let bookingDate=null, bookingMonth=null, scheduleMonth=null, editingDay=null, draft=null;
 let multiMode=false, selectedDates=new Set(), groupEdited=false, dayEdited=false;
 function today(){return localNow(schedule?.utcOffsetMinutes??300).day;}
+let agendaTargetTimer=0;
+function openAgendaCard(id){
+ let card=$('booking-'+id);
+ if(!card){
+  // The timeline follows only the date, independently of the card list filters.
+  $('bookingSearch').value='';$('bookingFilter').value='all';renderBookings();
+  card=$('booking-'+id);
+ }
+ if(!card)return;
+ document.querySelector('#bookingList .agenda-target')?.classList.remove('agenda-target');
+ clearTimeout(agendaTargetTimer);
+ card.tabIndex=-1;card.classList.add('agenda-target');card.focus({preventScroll:true});
+ card.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+ agendaTargetTimer=setTimeout(()=>card.classList.remove('agenda-target'),2400);
+}
+function dayAgendaSegments(day,work,rows){
+ const visible=[], blocked=[];
+ const add=(arr,start,end,extra={})=>{start=Math.max(0,start);end=Math.min(1440,end);if(start<end)arr.push({start,end,...extra});};
+ for(const b of rows){
+  if(!['new','confirmed','completed'].includes(b.status)||!Number.isInteger(b.day)||
+    b.day<day-1||b.day>day||!Number.isInteger(b.startSlot)||b.startSlot<0||b.startSlot>=48||
+    !Number.isInteger(b.duration)||b.duration<=0)continue;
+  const start=(b.day-day)*1440+b.startSlot*STEP;
+  const occupied=Number.isInteger(b.slotCount)&&b.slotCount>0?b.slotCount:blockCount(b.duration);
+  add(blocked,start,start+occupied*STEP);
+  if(b.status==='confirmed'&&b.day===day)add(visible,start,start+b.duration,{booking:b});
+ }
+ const working=work?.enabled;
+ const starts=[...visible.map(x=>x.start),...(working?[work.start]:[])];
+ const ends=[...visible.map(x=>x.end),...(working?[work.end]:[])];
+ if(!starts.length)return [];
+ const first=Math.min(...starts),last=Math.max(...ends);
+ const breaks=working?work.breaks||[]:[];
+ const cuts=[...new Set([first,last,...(working?[work.start,work.end]:[]),
+  ...[...visible,...breaks,...blocked].flatMap(x=>[x.start,x.end])])].filter(x=>x>=first&&x<=last).sort((a,b)=>a-b);
+ const result=[];
+ const inside=(x,start,end)=>x.start<end&&x.end>start;
+ for(let i=1;i<cuts.length;i++){
+  const start=cuts[i-1],end=cuts[i];
+  const booking=visible.find(x=>inside(x,start,end))?.booking;
+  const kind=booking?'busy':breaks.some(x=>inside(x,start,end))?'break':
+   !working||start<work.start||end>work.end||blocked.some(x=>inside(x,start,end))?'off':'free';
+  const prev=result.at(-1);
+  if(prev?.kind===kind&&prev.booking===booking)prev.end=end;
+  else result.push({start,end,kind,booking});
+ }
+ return result;
+}
+function renderDayAgenda(){
+ const host=$('dayAgenda'),list=$('dayAgendaList'),intro=$('dayAgendaIntro'),legend=$('dayAgendaLegend');
+ host.hidden=bookingDate===null;list.replaceChildren();legend.hidden=true;
+ if(bookingDate===null)return;
+ const date=bookingDate;
+ $('dayAgendaHeading').textContent='Расписание дня · '+displayDate(date);
+ if(!bookingReady||queueSources.bookings!=='ready'){
+  intro.textContent=queueSources.bookings==='error'?'Не удалось загрузить записи.':'Проверяем записи на эту дату…';return;
+ }
+ if(!scheduleReady){intro.textContent='Рабочее расписание пока недоступно.';return;}
+ const work=daySchedule(schedule,date),rows=dayAgendaSegments(date,work,bookings);
+ if(!rows.length){
+  intro.textContent=!schedule?'Рабочее расписание ещё не настроено.':work?.enabled?'На этот день нет записей.':'На этот день нет рабочих часов и подтверждённых записей.';return;
+ }
+ intro.textContent='На шкале только подтверждённые записи. Перерывы и время, недоступное для записи, отмечены серым.';
+ legend.hidden=false;
+ const now=localNow(schedule?.utcOffsetMinutes??300);
+ for(const {start,end,kind,booking} of rows){
+  const slot=Math.max(Math.ceil(start/STEP),date===now.day?Math.floor(now.minute/STEP)+1:0);
+  const clickable=kind==='free'&&!!schedule&&date>=now.day&&date<=now.day+365&&slot*STEP<end&&slot<48;
+  const row=document.createElement(booking||clickable?'button':'div');
+  row.className='day-agenda-row agenda-'+(kind==='busy'?'busy':kind==='free'?'free':'off');
+  row.style.setProperty('--span',Math.min(100,Math.round((end-start)*.75))+'px');
+  const time=document.createElement('time'),name=document.createElement('strong'),detail=document.createElement('small');
+  time.textContent=timeText(start)+'–'+timeText(end);
+  name.textContent=booking?(booking.serviceName||'Сеанс'):kind==='free'?'Свободно':kind==='break'?'Перерыв':'Недоступно';
+  const h=Math.floor((end-start)/60),m=(end-start)%60, duration=[h?h+' ч':'',m?m+' мин':''].filter(Boolean).join(' ');
+  detail.textContent=booking?(booking.name||'Подтверждена'):kind==='free'?(clickable?duration+' · Добавить запись':duration):'';
+  row.append(time,name);if(detail.textContent)row.append(detail);
+  if(booking||clickable){row.type='button';row.onclick=booking?()=>openAgendaCard(booking.id):()=>openManual(null,null,{day:date,start:slot,end});}
+  list.append(row);
+ }
+}
 function monthOf(day){return dateText(day).slice(0,7);}
 function calendar(id,month,selected,choose,shift,isSchedule){
  const host=$(id);host.replaceChildren();const first=parseDay(month+'-01'),dt=new Date(first*86400000),total=new Date(Date.UTC(dt.getUTCFullYear(),dt.getUTCMonth()+1,0)).getUTCDate();
@@ -632,6 +737,7 @@ function renderCalendars(){
  bookingMonth ||= monthOf(today());scheduleMonth ||= monthOf(today());
  calendar('bookingCalendar',bookingMonth,bookingDate,d=>{bookingDate=d;renderCalendars();renderBookings();},m=>{bookingMonth=m;renderCalendars()},false);
  $('bookingDateLabel').textContent=bookingDate===null?'Показаны все даты':'Записи на '+displayDate(bookingDate);
+ renderDayAgenda();
  calendar('scheduleCalendar',scheduleMonth,multiMode?selectedDates:editingDay,d=>{
   try{
    if(multiMode){
@@ -820,9 +926,8 @@ function openMove(b){
 let manualDialog=null, manualStops=[], manualRefresh=null;
 function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
 $('addBooking').onclick=()=>openManual(null);
-async function openManual(course,certificate=null){
- if(manualDialog)return;
- const button=$('addBooking');button.disabled=true;
+async function openManual(course,certificate=null,preferred=null){
+ const button=$('addBooking');if(manualDialog||button.disabled)return;button.disabled=true;
  try{
   const snap=course?null:await getDocs(collection(db,'services'));
   if(!auth.currentUser)return;
@@ -834,7 +939,7 @@ async function openManual(course,certificate=null){
   dialog.innerHTML=`<form class="move-form"><h2 class="section-title">Добавить запись</h2><label>Услуга<select name="service" required></select></label><label>Дата<input name="date" type="date" required></label><label>Свободное время<select name="slot" required></select></label><label>Имя клиента<input name="client" required minlength="2" maxlength="100"></label><label>Телефон<input name="phone" type="tel" required></label><label>Комментарий<textarea name="note" maxlength="1000"></textarea></label><p class="msg" role="status"></p><div class="actions"><button type="button" class="ghost">Закрыть</button><button type="submit">Добавить</button></div></form>`;
   const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('[type=button]');
   service.add(new Option('Выберите услугу',''));items.forEach(s=>service.add(new Option(s.name+' · '+s.duration+' мин',s.id)));
-  date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
+  date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),preferred?.day??bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
   const priceLine=document.createElement('p');priceLine.className='msg';
   const warning=document.createElement('p');warning.setAttribute('role','alert');warning.className='msg err';warning.hidden=true;
   let approved=null;
@@ -858,13 +963,19 @@ async function openManual(course,certificate=null){
     priceLine.textContent='№ '+certificateNumber(live)+' · '+(balance<0?'Превышение '+rub(-balance):'Остаток '+rub(balance))+(svc?' · Стоимость '+rub(Math.round(svc.price*100)):'');
    }
    if(!scheduleReady||!schedule||failed){msg.textContent='Не удалось проверить расписание или занятость.';return;}
-   if(!svc){msg.textContent='Выберите услугу.';return;}
+   if(!svc){msg.textContent=preferred&&d===preferred.day?'Начало окна: '+slotText(preferred.start)+'. Выберите услугу, чтобы проверить время.':'Выберите услугу.';return;}
    if(!occupied[d]||!occupied[d+1]){msg.textContent='Проверяем свободное время…';return;}
    const slots=course&&d>course.expiresDay?[]:availableSlots(schedule,d,svc.duration,occupied);slots.forEach(n=>slot.add(new Option(slotText(n),String(n))));if(slots.some(n=>String(n)===old))slot.value=old;
-   slot.disabled=!slots.length;submit.disabled=!slot.value;msg.textContent=slots.length?'':'Нет свободного времени на эту дату.';
+   const usePreference=preferred&&d===preferred.day&&!slot.value;
+   if(usePreference){
+    const candidate=slots.find(n=>n>=preferred.start&&n*STEP+svc.duration<=preferred.end);
+    if(candidate!==undefined)slot.value=String(candidate);
+   }
+   slot.disabled=!slots.length;submit.disabled=!slot.value;
+   msg.textContent=!slots.length?'Нет свободного времени на эту дату.':usePreference&&!slot.value?'Для этой услуги в выбранном окне нет времени. Выберите другое время.':'';
   }
   function watch(){manualStops.forEach(f=>f());manualStops=[];occupied={};failed=false;const g=++generation,d=parseDay(date.value);render();if(!Number.isInteger(d))return;for(const day of [d,d+1])manualStops.push(watchBusy(day,slots=>{if(g!==generation||manualDialog!==dialog)return;occupied[day]=slots;render()},()=>{if(g!==generation||manualDialog!==dialog)return;failed=true;render()}));}
-  manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{submit.disabled=saving||!slot.value;};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
+  manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{submit.disabled=saving||!slot.value;if(slot.value)msg.textContent='';};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
   form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value)return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
    const svc=items.find(s=>s.id===service.value);if(!svc)return;
    const input={...(course?{courseId:course.id}:{}),...(certificate?{certificateId:certificate.id,approvedCertificateExcess:approved}:{}),serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
@@ -878,7 +989,7 @@ async function openManual(course,certificate=null){
    if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';return;}
    if(course){closeManual();return;}
    try{await changeBooking(id,'confirmed');closeManual();bookingMessage('Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
-   bookingDate=null;$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
+   bookingDate=preferred?parseDay(date.value):null;if(bookingDate!==null)bookingMonth=monthOf(bookingDate);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
   };
   document.body.append(dialog);dialog.showModal();watch();
  }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else if(certificate)$('certMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}
