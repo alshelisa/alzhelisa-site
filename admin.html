@@ -23,7 +23,8 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .box{border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--card);margin-bottom:16px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .row{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:start}
-.thumb{width:100%;aspect-ratio:4/3;border-radius:12px;background:#0e0704 center/cover no-repeat;border:1px dashed var(--line)}
+.thumb{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#261409;border:1px solid var(--line)}
+.service-cover-note{display:block;margin-top:9px;color:var(--muted);font-size:12px}
 .actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
 .msg{font-size:13px;color:var(--muted);min-height:1.2em}
 .msg.err{color:var(--danger)}
@@ -335,10 +336,8 @@ function card(s) {
   el.innerHTML = `
    <div class="row">
     <div>
-     <div class="thumb"></div>
-     <label style="margin-top:10px">Имя файла фото (из папки images)
-      <input class="f-img" value="${esc((s.imageUrl||'').replace(/^images\//,''))}" placeholder="massage-1.jpg">
-     </label>
+     <img class="thumb" src="./service-cover-alzhelisa.webp" alt="Логотип Alzhelisa" width="960" height="720" decoding="async">
+     <span class="service-cover-note">Общая обложка для всех услуг</span>
     </div>
     <div class="grid">
      <label>Категория
@@ -371,13 +370,6 @@ function card(s) {
 
   const type=el.querySelector('.f-type');type.value=courseType(s)?'course':'single';
   const adapt=()=>{el.querySelector('.f-count-label').style.display=type.value==='course'?'':'none';el.querySelector('.f-dur-label').textContent=type.value==='course'?'Длительность одного сеанса, мин':'Длительность, мин';};type.onchange=adapt;adapt();
-  const thumb = el.querySelector('.thumb');
-  if (s.imageUrl) thumb.style.backgroundImage = `url("${s.imageUrl}")`;
-
-  el.querySelector('.f-img').addEventListener('input', e => {
-    const v = e.target.value.trim().replace(/^images\//, '');
-    thumb.style.backgroundImage = v ? `url("images/${v}")` : '';
-  });
   el.querySelector('.f-save').addEventListener('click', () => save(el, s));
   el.querySelector('.f-del').addEventListener('click', () => remove(el, s));
   return el;
@@ -404,16 +396,12 @@ async function save(el, s) {
   setMsg(el, 'Сохраняю…');
   try {
     const id = s.id || doc(collection(db, 'services')).id;
-    const raw = el.querySelector('.f-img').value.trim().replace(/^images\//, '');
-    if (raw && !/^[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(raw)) throw new Error('имя файла: латиница, цифры, точка и дефис, например massage-1.jpg');
-    const imageUrl = raw ? 'images/' + raw : '';
     const data = {
       category: el.querySelector('.f-cat').value,
       name,
       duration,type,sessions,
       price,
       description: el.querySelector('.f-desc').value.trim(),
-      imageUrl,
       order: Number(el.querySelector('.f-order').value) || 0
     };
     await setDoc(doc(db, 'services', id), data,{merge:true});
@@ -444,7 +432,7 @@ async function remove(el, s) {
 
 /* ---------- кнопки ---------- */
 $('addBtn').addEventListener('click', () => {
-  const s = { id: null, category: 'massage', name: '', duration: 60, price: '', description: '', imageUrl: '', order: (services.length + 1) * 10 };
+  const s = { id: null, category: 'massage', name: '', duration: 60, price: '', description: '', order: (services.length + 1) * 10 };
   services.push(s);
   const el = card(s);
   $('list').appendChild(el);

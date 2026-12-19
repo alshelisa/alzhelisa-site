@@ -140,7 +140,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .price{font-family:var(--serif);font-size:28px;color:var(--gold)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .note{text-align:center;color:#8f7d66;font-size:12.5px;margin-top:26px}
-.cimg{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:4px}
+.cimg{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:4px;background:#261409}
 </style>
 <section id="services">
  <div class="wrap">
@@ -429,7 +429,7 @@ $$('section[id]').forEach(function(s){io.observe(s)});
   var list=allServices().filter(s=>s.category===curTab);
   var message=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Не удалось загрузить услуги. Обновите страницу.':'Услуги скоро появятся';
   $('#grid').innerHTML=list.length?list.map(function(s,i){
-   var img=/^images\/[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(s.imageUrl||'')?'<img class="cimg" src="'+esc(s.imageUrl)+'" alt="" loading="lazy">':'';
+   var img='<img class="cimg" src="./service-cover-alzhelisa.webp" alt="" width="960" height="720" loading="lazy" decoding="async">';
    return '<article class="card" style="animation-delay:'+i*60+'ms">'+img+'<h3>'+esc(s.name)+'</h3><p>'+esc(s.description)+'</p><div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">'+(courseType(s)?'Купить':'Записаться')+'</button></div></article>';
   }).join(''):'<p class="note" style="grid-column:1/-1" role="status">'+message+'</p>';
  }
