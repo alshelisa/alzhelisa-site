@@ -1,5 +1,5 @@
 // Vanilla DOM: names, contacts and history are text, never injected markup.
-import {buyCourse,updateTerm,closeCourse} from './courses.js';
+import {buyCourse,updateTerm,closeCourse,isNewCourse,acceptCourse} from './courses.js';
 import {courseType,states,status,totals,numberVisits} from './course-model.js';
 import {dateText,displayDate,parseDay,slotText,STATUS,changeBooking} from './booking.js';
 import {attachPhoneMask,PHONE_PREFIX} from './phone.js';
@@ -20,7 +20,11 @@ function controls(d,form,label,save){
 export function purchase(items,done,publicMode=false){
  const choices=items.filter(courseType);if(!choices.length)throw Error('Нет доступных курсов.');
  const {d,form}=dialog(publicMode?'Заявка на покупку курса':'Добавить курс');
- let select;if(publicMode){form.append(el('p',choices[0].name+' · '+Number(choices[0].price).toLocaleString('ru-RU')+' ₽'),el('p','Оплата на сайте не списывается. Администратор свяжется с вами.','msg'));}
+ let select;if(publicMode){
+  const cost=el('p',null,'order-price'),label=el('span','Полная стоимость курса'),value=el('output',Number(choices[0].price).toLocaleString('ru-RU')+' ₽');
+  label.id='course-price-label';value.setAttribute('aria-labelledby',label.id);cost.append(label,value);
+  form.append(el('p',choices[0].name),cost,el('p','Оплата на сайте не списывается. Администратор свяжется с вами.','msg'));
+ }
  else{select=field(form,'Курс',el('select'));for(const v of choices)select.add(new Option(v.name+' · '+v.price+' ₽',v.id));}
  const name=field(form,'Имя клиента',inp('text'));name.autocomplete='name';name.required=true;name.minLength=2;name.maxLength=100;
  const phone=field(form,'Телефон',inp('tel'));phone.required=true;phone.autocomplete='tel';attachPhoneMask(phone);phone.value=PHONE_PREFIX;
@@ -36,9 +40,11 @@ export function coursePanel(env){
  function drawDetail(){detail.replaceChildren();const c=rows.find(x=>x.id===sel&&x.deletedAt==null);if(!c)return;
   const today=env.today(),st=status(c,today),n=totals(c),h=el('h3',c.serviceName);
   detail.append(btn('← Все курсы',()=>show(null)),h,el('p',c.name+' · '+c.phone),el('p',states[st]+' · '+c.price+' ₽'),el('p','Сеанс: '+c.duration+' мин'));
+  if(c.acceptedAt!=null&&c.paidDay==null)detail.append(el('p','Заявка подтверждена. Оплата ещё не подтверждена.','msg'));
   if(c.paidDay!=null){detail.append(el('p','Оплата: '+displayDate(c.paidDay)+' · Действует по '+displayDate(c.expiresDay)+' включительно'),el('p','Дней до окончания: '+Math.max(0,c.expiresDay-today),st==='expiring'||st==='expired'?'course-warn':''));}
   const progress=el('progress');progress.max=n.total;progress.value=n.done;progress.setAttribute('aria-label','Пройдено сеансов');detail.append(progress,el('p','Выполнено: '+n.done+' из '+n.total+' · Запланировано: '+n.planned+(c.closedAt!=null?' · Не использовано: ':' · Осталось: ')+n.remaining+' · Доступно для назначения: '+(['pending','expired','completed'].includes(st)?0:n.available)));
   const acts=el('div',null,'actions');detail.append(acts);
+  if(isNewCourse(c))acts.append(btn('Подтвердить заявку',()=>run(()=>acceptCourse(c.id))));
   if(st==='pending')acts.append(btn('Подтвердить оплату',()=>{if(confirm('Подтвердить полную оплату курса и начать срок 180 дней?'))run(()=>updateTerm(c.id,'pay'));}));
   if(['active','expiring'].includes(st)&&n.available)acts.append(btn('Назначить сеанс',()=>env.schedule(c)));
   if(c.paidDay!=null&&c.closedAt==null)acts.append(btn('Продлить срок действия',()=>{
@@ -69,5 +75,5 @@ export function coursePanel(env){
  }
  $('newCourse').onclick=()=>{try{purchase(env.services(),()=>say('Курс добавлен ✓'));}catch(e){say(e.message);}};filter.onchange=render;
  function clear(){stop?.();logStop?.();stop=logStop=null;clearInterval(timer);rows=[];sel=null;events=[];list.replaceChildren();detail.replaceChildren();say('');document.querySelectorAll('dialog.course-dialog').forEach(d=>d.close());}
- return {visitLabels,isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null)),start(){clear();stop=onSnapshot(collection(db,'courses'),snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.();},e=>{rows=[];render();env.onChange?.();say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
+ return {visitLabels,newRequests:()=>rows.filter(isNewCourse),isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null)),start(){clear();stop=onSnapshot(collection(db,'courses'),{includeMetadataChanges:true},snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.(snap.metadata.fromCache?'stale':'ready');},e=>{rows=[];render();env.onChange?.('error');say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
 }

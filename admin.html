@@ -111,7 +111,13 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <p class="msg">Изменения появляются на сайте после обновления страницы.</p>
   </section>
   <section id="bookingsPanel" aria-labelledby="bookingsHeading">
-   <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2><button id="addBooking" type="button">+ Добавить запись</button></div>
+   <div class="top"><h2 id="bookingsHeading" class="section-title">Записи клиентов</h2><div class="btns"><button id="addBooking" type="button">+ Добавить запись</button><button id="newRequestsToggle" type="button" class="ghost" aria-controls="newRequestsView" aria-expanded="false">Новые заявки<span id="newRequestsCount"></span></button></div></div>
+   <div id="newRequestsView" hidden>
+    <p class="msg">Разовые записи, курсы и сертификаты за все даты. Сначала самые ранние заявки.</p>
+    <p class="msg" id="newRequestsAvailability" role="status"></p><p class="msg" id="newRequestsMsg" role="status"></p>
+    <div id="newRequestsList"></div>
+   </div>
+   <div id="bookingCalendarView">
    <div class="box"><div id="bookingCalendar"></div><div class="cal-legend">Золотая рамка — есть действующие записи. Число — количество записей. К — сеансы курсов.</div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
    <div class="booking-tools">
     <label>Поиск<input id="bookingSearch" type="search" placeholder="Имя или телефон"></label>
@@ -119,6 +125,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    </div>
    <p class="msg" id="bookingMsg" role="status" aria-live="polite">Загружаю записи…</p>
    <div id="bookingList"></div>
+   </div>
   </section>
   <section id="coursesPanel" class="hidden"><div class="top"><h2 class="section-title">Курсы</h2><button id="newCourse" type="button">+ Добавить курс</button></div>
   <label>Статус курса<select id="courseFilter"><option value="">Все статусы</option></select></label>
@@ -171,10 +178,11 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js';
+import {acceptCourse,closeCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking } from './booking.js';
 
@@ -196,7 +204,9 @@ function showSection(section) {
 }
 for(const key of ['services','bookings','schedule','courses','contacts','certificates','about'])$(key+'Tab').addEventListener('click',()=>showSection(key));
 
-const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,onChange:renderBookings});
+const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
+let queueOpen=false;
+const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();}});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -215,6 +225,8 @@ onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
   stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();
+  for(const key of Object.keys(queueSources))queueSources[key]='loading';
+  queueBusy.clear();$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
   if (user) {
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
@@ -373,9 +385,10 @@ function startAdminData(){
   bookingReady=false;scheduleReady=false;scheduleDirty=false;bookings=[];schedule=null;busyActions.clear();
   bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
-  stopBookings=onSnapshot(collection(db,'bookings'),snap=>{
-    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();refreshScheduleWarning();renderCalendars();
-  },err=>{bookingReady=false;bookings=[];renderBookings();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
+  stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
+    queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
+    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();refreshScheduleWarning();renderCalendars();renderNewRequests();
+  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
@@ -428,6 +441,82 @@ function renderBookings(){
 }
 $('bookingSearch').addEventListener('input',renderBookings);
 $('bookingFilter').addEventListener('change',renderBookings);
+
+/* ---------- новые заявки: те же записи, без копий ---------- */
+function toggleRequests(open){
+ queueOpen=open;
+ $('newRequestsToggle').setAttribute('aria-expanded',String(open));
+ $('newRequestsView').hidden=!open;$('bookingCalendarView').hidden=open;
+ if(open)renderNewRequests();
+}
+$('newRequestsToggle').onclick=()=>toggleRequests(!queueOpen);
+function renderedRequests(){
+ const time=b=>b.createdAt?.toMillis?.()??0;
+ return [
+  ...bookings.filter(b=>b.status==='new'&&!b.courseId).map(b=>({kind:'bookings',data:b})),
+  ...courses.newRequests().map(c=>({kind:'courses',data:c})),
+  ...certOrders.filter(c=>c.status==='new').map(c=>({kind:'certificates',data:c}))
+ ].sort((a,b)=>time(a.data)-time(b.data)||a.kind.localeCompare(b.kind)||a.data.id.localeCompare(b.data.id));
+}
+function requestMessage(message,error=false){
+ const msg=$('newRequestsMsg');msg.textContent=message;msg.className='msg'+(error?' err':'');
+}
+async function changeNewCertificate(id,remove){
+ const ref=doc(db,'certificates',id);
+ await runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(!snap.exists()||snap.data().status!=='new')throw Error('Эта заявка уже обработана.');
+  if(remove)tx.delete(ref);else tx.update(ref,{status:'confirmed',updatedAt:serverTimestamp()});
+ });
+}
+function renderNewRequests(){
+ const rows=renderedRequests(), states=Object.values(queueSources), fresh=states.every(s=>s==='ready');
+ $('newRequestsCount').textContent=rows.length?' ('+rows.length+(fresh?'':'+')+')':'';
+ if(!queueOpen)return;
+ const msg=$('newRequestsAvailability'),host=$('newRequestsList');host.replaceChildren();
+ if(states.includes('error')){
+  const labels={bookings:'разовые записи',courses:'курсы',certificates:'сертификаты'};
+  msg.textContent='Список неполный. Не удалось загрузить: '+Object.keys(queueSources).filter(k=>queueSources[k]==='error').map(k=>labels[k]).join(', ')+'.';
+ }else if(states.includes('loading'))msg.textContent='Загружаю заявки…';
+ else if(!fresh)msg.textContent='Пока нет связи с сервером. Список может быть неполным.';
+ else msg.textContent=rows.length?'':'Новых заявок нет.';
+ const labels={bookings:'Разовая запись',courses:'Курс',certificates:'Сертификат'};
+ const rub=n=>Number(n).toLocaleString('ru-RU')+' ₽';
+ for(const {kind,data:d} of rows){
+  const key=kind+':'+d.id;
+  const card=document.createElement('article');card.className='box booking-card booking-new';
+  const detail=kind==='bookings'?
+   [d.serviceName,displayDate(d.day),slotText(d.startSlot),rub(d.price)].join(' · '):
+   kind==='courses'?[d.serviceName,rub(d.price),'Без даты'].join(' · '):
+   [rub(d.amount),d.recipient?'Получатель: '+d.recipient:'','Без даты'].filter(Boolean).join(' · ');
+  const created=d.createdAt?.toDate?.();
+  const phone=String(d.phone||'').replace(/[^+\d]/g,'');
+  card.innerHTML=`<div class="booking-head"><h3>${esc((kind==='certificates'?d.from:d.name)||'Клиент')}</h3><span class="badge new">${labels[kind]}</span></div>
+  <p>${esc(detail)}</p>
+  ${d.note||d.wish?'<p class="msg">Пожелания: '+esc(d.note||d.wish)+'</p>':''}
+  ${created?'<p class="msg">Заявка получена: '+esc(created.toLocaleString('ru-RU'))+'</p>':''}
+  <div class="actions">${phone?'<a href="tel:'+esc(phone)+'">Позвонить: '+esc(d.phone)+'</a>':''}</div>`;
+  const actions=card.querySelector('.actions');
+  for(const remove of [false,true]){
+   const button=document.createElement('button');button.type='button';button.className=remove?'danger':'ghost';
+   button.textContent=remove?'Удалить':'Подтвердить';button.disabled=queueBusy.has(key)||queueSources[kind]!=='ready';
+   button.onclick=async()=>{
+    if(queueBusy.has(key)||queueSources[kind]!=='ready')return;
+    if(remove&&!confirm(kind==='bookings'?'Удалить заявку и освободить время?':'Удалить эту заявку?'))return;
+    queueBusy.add(key);requestMessage('Сохраняю…');renderNewRequests();
+    try{
+     if(kind==='bookings')await changeBooking(d.id,remove?'delete':'confirmed',{onlyNew:true});
+     else if(kind==='courses'){if(remove)await closeCourse(d.id,'delete',{onlyNew:true});else await acceptCourse(d.id);}
+     else await changeNewCertificate(d.id,remove);
+     requestMessage(remove?'Заявка удалена.':kind==='courses'?'Заявка подтверждена. Оплату можно подтвердить отдельно в «Курсах».':'Заявка подтверждена.');
+    }catch(e){requestMessage('Не удалось обработать заявку: '+e.message,true);}
+    finally{queueBusy.delete(key);renderNewRequests();}
+   };
+   actions.append(button);
+  }
+  host.append(card);
+ }
+}
 
 /* ---------- расписание ---------- */
 let bookingDate=null, bookingMonth=null, scheduleMonth=null, editingDay=null, draft=null;
@@ -725,7 +814,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),snap=>{certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();},e=>{$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;renderCerts();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderNewRequests();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderNewRequests();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};

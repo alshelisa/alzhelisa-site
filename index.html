@@ -203,6 +203,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold);box-shadow:0 0 
 input.bad,select.bad{border-color:#e07a5f}
 .err{color:#f0a08a;font-size:12.5px;min-height:0;display:none}
 label.has-err .err{display:block}
+.order-price{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:rgba(255,226,170,.06);font-size:14px;color:var(--text)}
+.order-price output{color:var(--gold);font-size:16px;font-weight:600}
 .amounts{display:flex;gap:10px;flex-wrap:wrap}
 .amounts button{padding:10px 20px;border:1px solid var(--line);border-radius:30px;font-family:var(--serif);font-size:20px;transition:.2s}
 .amounts button.on,.amounts button:hover{border-color:var(--gold);background:rgba(201,139,60,.3)}
@@ -221,12 +223,13 @@ label.has-err .err{display:block}
     <div>
      <div style="font-size:13px;color:var(--muted);letter-spacing:.05em;margin-bottom:8px">Номинал</div>
      <div class="amounts" id="amounts">
-      <button type="button" data-v="3000">3 000 ₽</button>
-      <button type="button" data-v="5000" class="on">5 000 ₽</button>
-      <button type="button" data-v="8000">8 000 ₽</button>
-      <button type="button" data-v="10000">10 000 ₽</button>
+      <button type="button" data-v="3000" aria-pressed="false">3 000 ₽</button>
+      <button type="button" data-v="5000" class="on" aria-pressed="true">5 000 ₽</button>
+      <button type="button" data-v="8000" aria-pressed="false">8 000 ₽</button>
+      <button type="button" data-v="10000" aria-pressed="false">10 000 ₽</button>
      </div>
     </div>
+    <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">5 000 ₽</output></p>
     <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
     <label>Пожелание<textarea id="c-wish" maxlength="300" rows="2" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea></label>
     <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name"><span class="err">Укажите ваше имя</span></label>
@@ -310,6 +313,7 @@ label.has-err .err{display:block}
    <p class="lead">Выберите удобное время. Администратор подтвердит вашу запись.</p>
    <div class="form">
     <label>Услуга<select id="b-service" required><option value="">Загружаем услуги…</option></select></label>
+    <p class="order-price"><span id="b-price-label">Стоимость</span><output id="b-price" for="b-service" aria-labelledby="b-price-label">—</output></p>
     <div class="row2">
      <label>Дата<select id="b-date"><option value="">Выберите услугу</option></select><span class="err">Выберите дату</span></label>
      <div><label for="b-time">Время</label><select id="b-time" aria-label="Время" required disabled><option value="">Выберите дату и услугу</option></select><div id="time-mobile" class="time-mobile" role="group" aria-label="Доступное время"></div></div>
@@ -376,12 +380,16 @@ $$('section[id]').forEach(function(s){io.observe(s)});
  $$('.hs[data-tab]').forEach(function(b){b.addEventListener('click',function(){setTab(b.dataset.tab,true)})});
  $('#grid').addEventListener('click',function(e){var b=e.target.closest('[data-svc]');if(!b)return;const svc=allServices().find(s=>s.id===b.dataset.svc);if(!svc)return;if(courseType(svc)){purchase([svc],()=>showDone('Заявка на курс отправлена',svc.name+' · '+money(svc.price),true),true);}else openBook(svc.id)});
  render();
+ function renderBookingPrice(){
+  var svc=selectedService();
+  $('#b-price').value=svc?money(svc.price):'—';
+ }
  function fillSvc(){
   var sel=$('#b-service'), previous=sel.value, list=allServices().filter(s=>!courseType(s));
   sel.replaceChildren();
   if(!list.length){var empty=new Option(serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Ошибка загрузки':'Услуги скоро появятся','');sel.add(empty);sel.disabled=true;}
   else{list.forEach(s=>sel.add(new Option(s.name+' · '+s.duration+' мин',s.id)));sel.disabled=false;if(list.some(s=>s.id===previous))sel.value=previous;}
-  renderTimes();
+  renderBookingPrice();renderTimes();
  }
  onSnapshot(collection(db,'services'),{includeMetadataChanges:true},snap=>{
   if(snap.metadata?.fromCache&&snap.empty&&serviceState==='loading')return;
@@ -475,12 +483,12 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  function openBook(svc){
   if(submitting)return;
   $('#bookForm').classList.remove('hide');$('#done').classList.add('hide');
-  fillSvc();if(svc)$('#b-service').value=svc;
+  fillSvc();if(svc)$('#b-service').value=svc;renderBookingPrice();
   updateDateBounds();openModal();observeDay();setTimeout(function(){$('#b-name').focus()},60);
  }
  $$('[data-book]').forEach(function(b){b.addEventListener('click',function(){openBook()})});
  $('#b-date').addEventListener('change',observeDay);
- $('#b-service').addEventListener('change',()=>{setBookingError('');updateDateBounds();observeDay();});
+ $('#b-service').addEventListener('change',()=>{setBookingError('');renderBookingPrice();updateDateBounds();observeDay();});
  $('#b-time').addEventListener('change',()=>{syncMobileTimes();setBookingError('');$('#b-submit').disabled=submitting||!$('#b-time').value});
  $('#x').addEventListener('click',closeModal);$('#d-close').addEventListener('click',closeModal);
  ov.addEventListener('mousedown',function(e){if(e.target===ov)closeModal()});
@@ -524,7 +532,10 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
 /* сертификат */
 var amt=5000;
 function money(n){return String(n).replace(/\B(?=(\d{3})+$)/g,' ')+' ₽'}
-$$('#amounts button').forEach(function(b){b.addEventListener('click',function(){$$('#amounts button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');amt=+b.dataset.v;$('#pv-amount').textContent=money(amt)})});
+$$('#amounts button').forEach(function(b){b.addEventListener('click',function(){
+ $$('#amounts button').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on))});
+ amt=+b.dataset.v;$('#pv-amount').textContent=money(amt);$('#c-price').value=money(amt);
+})});
 $('#c-who').addEventListener('input',function(){$('#pv-who').textContent=this.value.trim()?'Для: '+this.value.trim():'Для самой дорогой'});
 $('#c-wish').addEventListener('input',function(){var w=this.value.trim();var who=$('#c-who').value.trim();$('#pv-who').textContent=w||(who?'Для: '+who:'Для самой дорогой')});
 ['c-from','c-phone'].forEach(function(i){$('#'+i).addEventListener('input',function(){check(this,true)})});

@@ -159,12 +159,13 @@ export async function createBooking(input) {
     return booking.id;
   });
 }
-export async function changeBooking(id,action) {
+export async function changeBooking(id,action,{onlyNew=false}={}) {
   const ref=doc(db,'bookings',id);
   return runTransaction(db,async tx=>{
     const snap=await tx.get(ref);
     if(!snap.exists())throw Error('Запись уже удалена.');
     const b=snap.data();
+    if(onlyNew&&(b.status!=='new'||b.courseId))throw Error('Эта заявка уже обработана.');
     const cr=b.courseId?doc(db,'courses',b.courseId):null;
     const c=cr?(await tx.get(cr)).data():null;
     if(cr){if(!c)throw Error('Курс не найден.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}

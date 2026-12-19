@@ -13,13 +13,23 @@ export async function buyCourse(s,name,phone){
   totals(c);tx.set(ref,c);return ref.id;
  });
 }
-export async function closeCourse(id,action){
+export const isNewCourse=c=>c.paidDay==null&&c.acceptedAt==null&&!courseClosed(c);
+export async function acceptCourse(id){
+ const ref=doc(db,'courses',id);
+ return runTransaction(db,async tx=>{
+  const snap=await tx.get(ref);
+  if(!snap.exists()||!isNewCourse(snap.data()))throw Error('Эта заявка уже обработана.');
+  tx.update(ref,{acceptedAt:serverTimestamp()});
+ });
+}
+export async function closeCourse(id,action,{onlyNew=false}={}){
  if(!['complete','delete'].includes(action))throw Error('Неизвестное действие.');
  const ref=doc(db,'courses',id);
  return runTransaction(db,async tx=>{
   const snap=await tx.get(ref);
   if(!snap.exists()||snap.data().deletedAt!=null)throw Error('Курс уже удалён.');
   const c=snap.data(), n=totals(c);
+  if(onlyNew&&!isNewCourse(c))throw Error('Эта заявка уже обработана.');
   if(n.planned)throw Error('Сначала завершите или отмените назначенные сеансы.');
   if(action==='complete'&&(c.paidDay==null||c.closedAt!=null||!n.remaining))throw Error('Нет активного оплаченного курса для завершения.');
   tx.update(ref,{[action==='complete'?'closedAt':'deletedAt']:serverTimestamp()});
