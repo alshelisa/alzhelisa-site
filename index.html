@@ -149,7 +149,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .gift .g-a{top:43%;font-family:var(--serif);font-size:7.1cqw;line-height:1;white-space:nowrap;color:#f4c47d}
 .gift .g-recipient,.gift .g-w{font-family:var(--serif);color:#ffe0aa;line-height:1.18;overflow-wrap:anywhere;overflow:hidden}
 .gift .g-recipient{top:56%;bottom:29%;right:55%;font-size:3.5cqw;font-weight:600}
-.gift .g-w{top:73.4%;bottom:6.8%;right:5%;font-size:3.5cqw;font-style:italic}
+.gift .g-w{top:73.4%;bottom:6.8%;right:5%;font-size:3.5cqw;font-style:italic;white-space:pre-wrap;overflow-y:auto;scrollbar-width:thin}
 .wish-count{justify-self:end;color:var(--muted);font-size:12px;letter-spacing:0}
 .form{display:grid;gap:16px}
 label{display:grid;gap:6px;font-size:13px;color:var(--muted);letter-spacing:.05em}
@@ -599,7 +599,7 @@ function renderWish(event){
   if(caret!=null)wishField.setSelectionRange(Math.min(caret,limited.length),Math.min(caret,limited.length));
  }
  $('#c-wish-count').textContent=Math.min(chars.length,wishLimit)+' из '+wishLimit;
- wishPreview.textContent=limited.trim();wishPreview.hidden=!wishPreview.textContent;
+ wishPreview.textContent=limited;wishPreview.hidden=!limited.trim();wishPreview.tabIndex=wishPreview.hidden?-1:0;
  fitGiftText(wishPreview,2.25);
 }
 $('#c-who').addEventListener('input',renderWho);
@@ -612,7 +612,7 @@ document.fonts?.ready.then(fitGift);
 let certSending=false;
 $('#certForm').addEventListener('submit',async function(e){
  e.preventDefault();if(certSending)return;renderWish();
- const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value.trim();
+ const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value;
  if(!validate([[$('#c-from'),from.length>=2&&from.length<=100],[$('#c-phone'),validPhone(phone)]]))return;
  const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
  try{
