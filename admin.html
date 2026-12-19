@@ -198,15 +198,15 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </div>
 
 <script type="module">
-import {coursePanel} from './course-ui.js';
+import {coursePanel} from './course-ui.js?v=6.11';
 import {renderCertificatePreview, prepareCertificatePreview, downloadCertificate} from './certificate-pdf.js?v=6.10';
-import {acceptCourse,closeCourse} from './courses.js';
+import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook } from './booking.js?v=6.9';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup } from './booking.js?v=6.11';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -231,7 +231,7 @@ for(const key of ['services','bookings','schedule','courses','contacts','certifi
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
-const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();}});
+const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();}});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -447,6 +447,9 @@ function renderBookings(){
       const line=document.createElement('p');line.className='msg';line.textContent=cert?'Сертификат № '+certificateNumber(cert):'Данные сертификата недоступны';actions.before(line);
       if(cert)linkButton(actions,'Открыть сертификат',()=>openCertificate(b.certificateId));
     }
+    if((b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&c.deletePhase))){
+     el.append(Object.assign(document.createElement('p'),{className:'msg',textContent:'Сеанс удаляется вместе с карточкой.'}));$('bookingList').append(el);return;
+    }
     const add=(action,title,cls='ghost')=>{
       const btn=document.createElement('button');btn.type='button';btn.className=cls;btn.textContent=title;btn.disabled=busyActions.has(b.id);
       btn.addEventListener('click',async()=>{
@@ -492,18 +495,18 @@ function renderedRequests(){
  return [
   ...bookings.filter(b=>b.status==='new'&&!b.courseId).map(b=>({kind:'bookings',data:b})),
   ...courses.newRequests().map(c=>({kind:'courses',data:c})),
-  ...certOrders.filter(c=>c.status==='new').map(c=>({kind:'certificates',data:c}))
+  ...certOrders.filter(c=>c.status==='new'&&!c.deletePhase).map(c=>({kind:'certificates',data:c}))
  ].sort((a,b)=>time(a.data)-time(b.data)||a.kind.localeCompare(b.kind)||a.data.id.localeCompare(b.data.id));
 }
 function requestMessage(message,error=false){
  const msg=$('newRequestsMsg');msg.textContent=message;msg.className='msg'+(error?' err':'');
 }
-async function changeNewCertificate(id,remove){
+async function acceptNewCertificate(id){
  const ref=doc(db,'certificates',id);
  await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);
   if(!snap.exists()||snap.data().status!=='new')throw Error('Эта заявка уже обработана.');
-  if(remove)tx.delete(ref);else tx.update(ref,{status:'confirmed',updatedAt:serverTimestamp()});
+  tx.update(ref,{status:'confirmed',updatedAt:serverTimestamp()});
  });
 }
 function renderNewRequests(){
@@ -539,12 +542,14 @@ function renderNewRequests(){
    button.textContent=remove?'Удалить':'Подтвердить';button.disabled=queueBusy.has(key)||queueSources[kind]!=='ready';
    button.onclick=async()=>{
     if(queueBusy.has(key)||queueSources[kind]!=='ready')return;
-    if(remove&&!confirm(kind==='bookings'?'Удалить заявку и освободить время?':'Удалить эту заявку?'))return;
+    if(remove&&kind==='bookings'&&!confirm('Удалить заявку и освободить время?'))return;
     queueBusy.add(key);requestMessage('Сохраняю…');renderNewRequests();
     try{
      if(kind==='bookings')await changeBooking(d.id,remove?'delete':'confirmed',{onlyNew:true});
-     else if(kind==='courses'){if(remove)await closeCourse(d.id,'delete',{onlyNew:true});else await acceptCourse(d.id);}
-     else await changeNewCertificate(d.id,remove);
+     else if(remove){
+      if(!await deleteBookingGroup(kind,d.id,{onlyNew:true,approve:message=>confirm(message)})){requestMessage('');return;}
+     }else if(kind==='courses')await acceptCourse(d.id);
+     else await acceptNewCertificate(d.id);
      requestMessage(remove?'Заявка удалена.':kind==='courses'?'Заявка подтверждена. Оплату можно подтвердить отдельно в «Курсах».':'Заявка подтверждена.');
     }catch(e){requestMessage('Не удалось обработать заявку: '+e.message,true);}
     finally{queueBusy.delete(key);renderNewRequests();}
@@ -936,10 +941,7 @@ async function editCertificateStatus(id,status){
  return runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(!snap.exists())throw Error('Заказ не найден.');
   const c=snap.data();
-  if(status==='delete'){
-   if(c.sessionCount>0)throw Error('Нельзя удалить сертификат с историей сеансов.');
-   tx.delete(ref);return;
-  }
+  if(c.deletePhase)throw Error('Сертификат удаляется.');
   if(!['new','confirmed'].includes(c.status))throw Error('Статус сертификата изменился.');
   if(['completed','cancelled'].includes(status)&&c.sessionPlanned>0)throw Error('Сначала завершите или отмените назначенные сеансы.');
   tx.update(ref,{status,updatedAt:serverTimestamp()});
@@ -960,7 +962,7 @@ async function payCertificate(id){
   const [snap,contactSnap]=await Promise.all([tx.get(ref),tx.get(configured)]);
   if(!snap.exists())throw Error('Заказ не найден.');
   const c=snap.data(),contact=certificateContacts(contactSnap.data());
-  if(c.status==='cancelled')throw Error('Заказ отменён.');
+  if(c.status==='cancelled'||c.deletePhase)throw Error('Заказ отменён или удаляется.');
   if(certificatePaid(c))throw Error('Оплата уже подтверждена.');
   if(!contactsReady(contact))throw Error('Укажи и сохрани телефон и адрес салона в разделе «Контакты».');
   // Sparse Fisher–Yates: choose uniformly among remaining numbers without replacement.
@@ -1067,8 +1069,23 @@ function renderCerts(){
  for(const c of rows){
   const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');
   el.innerHTML=`<div class="booking-head"><h3>${esc(c.from)}</h3><span class="badge ${esc(c.status)}">${esc(STATUS[c.status]||c.status)}</span></div><p><a href="tel:${esc(String(c.phone).replace(/[^+\d]/g,''))}">${esc(c.phone)}</a></p><p><strong>${esc(Number(c.amount).toLocaleString('ru-RU'))} ₽</strong></p><p>Получатель: ${esc(c.recipient||'—')}</p><p class="cert-wish">Пожелание: ${esc(c.wish||'—')}</p><p class="msg">${c.createdAt?.toDate?esc(c.createdAt.toDate().toLocaleString('ru-RU')):''}</p><div class="actions"></div>`;
-  const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{if(['delete','cancelled'].includes(status)&&!confirm(label+' заказ?'))return;certBusy.add(c.id);renderCerts();try{await editCertificateStatus(c.id,status);$('certMsg').textContent='Сохранено ✓';}catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}};el.querySelector('.actions').append(btn);};
-  if(c.status==='new')add('confirmed','Подтвердить');if(['new','confirmed'].includes(c.status)){add('completed','Выполнен');add('cancelled','Отменить');}add('delete','Удалить');addCertificateControls(el,c);host.append(el);
+  const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{
+   if(status==='cancelled'&&!confirm('Отменить заказ?'))return;
+   if(certBusy.has(c.id))return;
+   certBusy.add(c.id);renderCerts();
+   try{
+    if(status==='delete'){if(await deleteBookingGroup('certificates',c.id,{approve:message=>confirm(message)}))$('certMsg').textContent='Сертификат и его сеансы удалены ✓';}
+    else {await editCertificateStatus(c.id,status);$('certMsg').textContent='Сохранено ✓';}
+   }catch(e){$('certMsg').textContent=e.message;}finally{certBusy.delete(c.id);renderCerts();}
+  };el.querySelector('.actions').append(btn);};
+  if(c.deletePhase){
+   const notice=document.createElement('p');notice.className='msg';notice.textContent='Удаление не завершено.';el.querySelector('.actions').before(notice);
+   add('delete','Продолжить удаление');
+  }else{
+   if(c.status==='new')add('confirmed','Подтвердить');if(['new','confirmed'].includes(c.status)){add('completed','Выполнен');add('cancelled','Отменить');}
+   add('delete','Удалить');addCertificateControls(el,c);
+  }
+  host.append(el);
  }
 }
 $('certSearch').oninput=renderCerts;$('certFilter').onchange=renderCerts;

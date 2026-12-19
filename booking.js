@@ -2,7 +2,7 @@
 import { db } from './fb.js';
 import { courseType,checkDay,totals } from './course-model.js';
 import { validPhone } from './phone.js';
-import { collection, doc, runTransaction, serverTimestamp, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, runTransaction, serverTimestamp, onSnapshot, getDocFromServer, getDocsFromServer, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 export const DAY = 86400000, STEP = 30, REST = 15;
 export const WEEKDAYS = ['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
@@ -128,7 +128,7 @@ export function certificateBalance(c){
   return {used,remaining:nominal-used};
 }
 export function certificateCanBook(c){
-  return !!c && c.status==='confirmed' && typeof c.paidAt?.toMillis==='function';
+  return !!c && !c.deletePhase && c.status==='confirmed' && typeof c.paidAt?.toMillis==='function';
 }
 function certificateSpend(c,cost,approved){
   if(!certificateCanBook(c))throw Error('Можно назначать сеансы только по действующему оплаченному сертификату.');
@@ -157,7 +157,7 @@ export async function createBooking(input) {
     const schedule=compileSchedule(scheduleSnap.data()), raw=serviceSnap.data();
     if(!cr&&courseType(raw))throw Error('Для курса оформите заявку на покупку.');
     const service=cr?{...raw,name:raw.serviceName}:raw;
-    if(cr){checkDay(raw,input.day,localNow(schedule.utcOffsetMinutes).day);if(input.serviceId!==raw.serviceId)throw Error('Услуга курса изменилась.');}
+    if(cr){if(raw.deletePhase)throw Error('Курс удаляется.');checkDay(raw,input.day,localNow(schedule.utcOffsetMinutes).day);if(input.serviceId!==raw.serviceId)throw Error('Услуга курса изменилась.');}
     const duration=Number(service.duration);
     const slot=Number(input.startSlot), day=Number(input.day), count=blockCount(duration);
     if(!Number.isInteger(duration)||duration<1||!fitsSchedule(schedule,day,slot,duration))throw Error('Это время недоступно. Выберите другое.');
@@ -204,7 +204,7 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
       if(action==='delete')throw Error('Сеансы по сертификату сохраняются в истории.');
       if(!cert||!certificateCanBook(cert)||b.status!=='confirmed'||!(cert.sessionPlanned>0)||!(cert.sessionUsedCents>=b.certificateCostCents))throw Error('Состояние сеанса или сертификата изменилось.');
     }
-    if(cr){if(!c)throw Error('Курс не найден.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
+    if(cr){if(!c)throw Error('Курс не найден.');if(c.deletePhase)throw Error('Курс удаляется.');totals(c);if(action==='delete')throw Error('Сеансы курса сохраняются в истории.');if(['cancelled','completed'].includes(action)&&c.planned<1)throw Error('Счётчики курса изменились.');}
     if(action==='confirmed'||action==='completed'){
       if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
       if(cr&&action==='completed')tx.update(cr,{planned:c.planned-1,completed:c.completed+1});
@@ -241,7 +241,7 @@ export async function moveBooking(id,day,slot,restore=false,approvedCertificateE
     const now=localNow(cfg.utcOffsetMinutes);
     if(day<now.day||day>now.day+365||(day===now.day&&slot*30<=now.minute)||!fitsSchedule(cfg,day,slot,b.duration))throw Error('Это время недоступно по расписанию.');
     const cr=b.courseId?doc(db,'courses',b.courseId):null, c=cr?(await tx.get(cr)).data():null;
-    if(cr){if(!c)throw Error('Курс не найден.');checkDay(c,day,now.day,restore);}
+    if(cr){if(!c)throw Error('Курс не найден.');if(c.deletePhase)throw Error('Курс удаляется.');checkDay(c,day,now.day,restore);}
     const certRef=b.certificateId?doc(db,'certificates',b.certificateId):null;
     const cert=certRef?(await tx.get(certRef)).data():null;
     if(certRef&&!certificateCanBook(cert))throw Error('Сертификат не действует.');
@@ -262,4 +262,98 @@ export async function moveBooking(id,day,slot,restore=false,approvedCertificateE
     const status=restore?(b.previousStatus==='confirmed'?'confirmed':'new'):b.status;
     tx.update(ref,{day,startSlot:slot,slotCount:count,utcOffsetMinutes:cfg.utcOffsetMinutes,status,updatedAt:serverTimestamp()});
   });
+}
+
+// Delete only bookings linked to the approved parent. Reserve the parent before
+// rechecking the approved list; unfinished confirmed deletions can be resumed.
+export async function deleteBookingGroup(kind,id,{onlyNew=false,approve}={}){
+  if(!['courses','certificates'].includes(kind)||!id||typeof approve!=='function')throw Error('Не удалось определить, что удалять.');
+  const dbParent=doc(db,kind,id),isCourse=kind==='courses',link=isCourse?'courseId':'certificateId';
+  const label=isCourse?'курс':'сертификат';
+  const live=async()=> (await getDocsFromServer(query(collection(db,'bookings'),where(link,'==',id)))).docs;
+  const verifyParent=snap=>{
+    if(!snap.exists()||snap.data().deletedAt!=null)throw Error('Карточка уже удалена.');
+    const data=snap.data();
+    if(onlyNew&&(isCourse?(data.paidDay!=null||data.acceptedAt!=null):data.status!=='new'))throw Error('Эта заявка уже обработана.');
+    return data;
+  };
+  const [snapshot,approved]=await Promise.all([getDocFromServer(dbParent),live()]);
+  const initial=verifyParent(snapshot),remainingCount=approved.length;
+  const prompt=(initial.deletePhase==='ready'?'Продолжить удаление? ':'')+
+    (remainingCount?'С карточкой связано сеансов: '+remainingCount+' (включая завершённые и отменённые). Удалить '+label+' и все эти сеансы из календаря?':'Связанных сеансов нет. Удалить '+label+'?');
+  if(!await approve(prompt))return false;
+  let token=doc(collection(db,'bookings')).id,inReady=false;
+  let rows;
+  try{
+    const started=await runTransaction(db,async tx=>{
+      const current=verifyParent(await tx.get(dbParent));
+      if(current.deletePhase==='ready')return {token:current.deleteToken,ready:true};
+      tx.update(dbParent,{deletePhase:'verify',deleteToken:token,deleteLeft:null});
+      return {token,ready:false};
+    });
+    token=started.token;inReady=started.ready;
+    rows=await live();
+    if(!inReady){
+      const before=new Set(approved.map(x=>x.id));
+      if(rows.length!==before.size||rows.some(x=>!before.has(x.id)))throw Error('Список сеансов изменился. Нажмите «Удалить» ещё раз, чтобы подтвердить актуальный список.');
+      await runTransaction(db,async tx=>{
+        const data=verifyParent(await tx.get(dbParent));
+        if(data.deleteToken!==token||data.deletePhase!=='verify')throw Error('Удаление уже открыто в другой вкладке.');
+        tx.update(dbParent,{deletePhase:'ready',deleteLeft:rows.length});
+      });
+      inReady=true;
+    }
+    // Keep well below Firestore transaction limits even for long lists.
+    for(let from=0;from<rows.length;from+=8){
+      const group=rows.slice(from,from+8);
+      await runTransaction(db,async tx=>{
+        const snap=await tx.get(dbParent);
+        if(!snap.exists()||snap.data().deletedAt!=null)return;
+        const parent=snap.data();
+        if(parent.deleteToken!==token||parent.deletePhase!=='ready')throw Error('Удаление прервано.');
+        const sessions=(await Promise.all(group.map(x=>tx.get(x.ref)))).filter(x=>x.exists());
+        if(!sessions.length)return;
+        if(parent.deleteLeft<sessions.length)throw Error('Список сеансов изменился.');
+        const days=new Map();
+        for(const session of sessions){
+          const b=session.data();
+          if(b[link]!==id)throw Error('Связь сеанса изменилась.');
+          for(const p of portions(b.day,b.startSlot,b.slotCount)){
+            if(!days.has(p.day))days.set(p.day,[]);
+            days.get(p.day).push({...p,id:session.id});
+          }
+        }
+        const busy=await Promise.all([...days].map(async([day,parts])=>({snap:await tx.get(doc(db,'busy',String(day))),parts})));
+        for(const {snap:s,parts} of busy){
+          if(!s.exists())continue;
+          const slots=readBusy(s);let changed=false;
+          for(const p of parts)for(let j=p.start;j<p.end;j++)if(slots[j]===p.id){slots[j]='';changed=true;}
+          if(changed)tx.set(s.ref,{slots,lastBookingId:''});
+        }
+        sessions.forEach(s=>tx.delete(s.ref));
+        tx.update(dbParent,{deleteLeft:parent.deleteLeft-sessions.length});
+      });
+    }
+    if((await live()).length)throw Error('Не все сеансы удалены.');
+    await runTransaction(db,async tx=>{
+      const snap=await tx.get(dbParent);
+      if(!snap.exists()||snap.data().deletedAt!=null)return;
+      const data=snap.data();
+      if(data.deletePhase!=='ready'||data.deleteToken!==token||data.deleteLeft!==0)throw Error('Удаление ещё не завершено.');
+      if(isCourse)tx.update(dbParent,{deletedAt:serverTimestamp(),deletePhase:'done'});
+      else tx.delete(dbParent);
+    });
+    return true;
+  }catch(e){
+    if(!inReady){
+      try{await runTransaction(db,async tx=>{
+        const snap=await tx.get(dbParent);
+        if(snap.exists()&&snap.data().deletePhase==='verify'&&snap.data().deleteToken===token){
+          tx.update(dbParent,{deletePhase:null,deleteToken:null,deleteLeft:null});
+        }
+      });}catch{}
+    }
+    if(inReady)throw Error('Удаление не завершилось. Нажмите «Продолжить удаление», чтобы завершить.');
+    throw e;
+  }
 }

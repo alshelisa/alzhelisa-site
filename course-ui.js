@@ -50,7 +50,7 @@ export function coursePanel(env){
  scope.id='courseSearchScope';scope.hidden=true;filter.closest('label').append(scope);
  search.setAttribute('aria-describedby',scope.id);
  const visitLabels=()=>numberVisits(env.bookings(),rows);
- const say=(s='')=>{msg.textContent=s;};const run=async(fn)=>{if(running)return;running=true;try{await fn();say('Изменения сохранены ✓');}catch(e){say(e.message);}finally{running=false;render();}};
+ const say=(s='')=>{msg.textContent=s;};const run=async(fn)=>{if(running)return;running=true;try{if(await fn()!==false)say('Изменения сохранены ✓');}catch(e){say(e.message);}finally{running=false;render();}};
  const show=id=>{sel=id;events=[];logStop?.();logStop=null;if(id)logStop=onSnapshot(collection(doc(db,'courses',id),'history'),snap=>{events=snap.docs.map(s=>s.data());drawDetail();},()=>say('Не удалось загрузить историю курса.'));render();};
  function drawDetail(){detail.replaceChildren();const c=rows.find(x=>x.id===sel&&x.deletedAt==null);if(!c)return;
   const today=env.today(),st=status(c,today),n=totals(c),h=el('h3',c.serviceName);
@@ -61,6 +61,7 @@ export function coursePanel(env){
   if(c.paidDay!=null){detail.append(el('p','Оплата: '+displayDate(c.paidDay)+' · Действует по '+displayDate(c.expiresDay)+' включительно'),el('p','Дней до окончания: '+Math.max(0,c.expiresDay-today),st==='expired'?'course-warn':''));}
   const progress=el('progress');progress.max=n.total;progress.value=n.done;progress.setAttribute('aria-label','Пройдено сеансов');detail.append(progress,el('p','Выполнено: '+n.done+' из '+n.total+' · Запланировано: '+n.planned+(c.closedAt!=null?' · Не использовано: ':' · Осталось: ')+n.remaining+' · Доступно для назначения: '+(['pending','expired','completed'].includes(st)?0:n.available)));
   const acts=el('div',null,'actions');detail.append(acts);
+  if(!c.deletePhase){
   if(isNewCourse(c))acts.append(btn('Подтвердить заявку',()=>run(()=>acceptCourse(c.id))));
   if(st==='pending')acts.append(btn('Подтвердить оплату',()=>{if(confirm('Подтвердить полную оплату курса и начать срок 180 дней?'))run(()=>updateTerm(c.id,'pay'));}));
   if(st==='active'&&n.available)acts.append(btn('Назначить сеанс',()=>env.schedule(c)));
@@ -75,13 +76,15 @@ export function coursePanel(env){
    const done=btn('Выполнено',()=>{if(confirm('Завершить курс? Новые сеансы назначить будет нельзя. История посещений сохранится.'))run(()=>closeCourse(c.id,'complete'));});
    done.disabled=n.planned>0||running;acts.append(done);
   }
-  const remove=btn('Удалить',()=>{if(confirm('Удалить карточку курса из списка? История и записи в календаре сохранятся.'))run(async()=>{await closeCourse(c.id,'delete');show(null);});});
-  remove.className='danger';remove.disabled=n.planned>0||running;acts.append(remove);
-  if(n.planned)detail.append(el('p','Чтобы закрыть или удалить курс, сначала отметьте выполненными или отмените назначенные сеансы.','msg'));
+  }
+  const remove=btn(c.deletePhase?'Продолжить удаление':'Удалить',()=>run(async()=>{if(!await env.remove(c.id))return false;show(null);}));
+  remove.className='danger';remove.disabled=running;acts.append(remove);
+  if(c.deletePhase)detail.append(el('p','Удаление не завершено.','msg'));
+  else if(n.planned)detail.append(el('p','Чтобы завершить курс, сначала завершите или отмените назначенные сеансы.','msg'));
   detail.append(el('h4','Сеансы'));const labels=visitLabels(),bs=env.bookings().filter(b=>b.courseId===c.id).sort((a,b)=>a.day-b.day||a.startSlot-b.startSlot);
   if(!bs.length)detail.append(el('p','Сеансов пока нет.','msg'));
   for(const b of bs){const line=el('div',null,'course-line');line.append(el('p',[labels.get(b.id),displayDate(b.day),slotText(b.startSlot),STATUS[b.status]].filter(Boolean).join(' · ')));
-   if(['new','confirmed'].includes(b.status)){line.append(btn('Перенести',()=>env.move(b)),btn('Отменить',()=>{if(confirm('Отменить этот сеанс?'))run(()=>changeBooking(b.id,'cancelled'));}),btn('Отметить выполненным',()=>run(()=>changeBooking(b.id,'completed'))));}detail.append(line);}
+   if(!c.deletePhase&&['new','confirmed'].includes(b.status)){line.append(btn('Перенести',()=>env.move(b)),btn('Отменить',()=>{if(confirm('Отменить этот сеанс?'))run(()=>changeBooking(b.id,'cancelled'));}),btn('Отметить выполненным',()=>run(()=>changeBooking(b.id,'completed'))));}detail.append(line);}
   detail.append(el('h4','История оплаты и продлений'));
   for(const v of [...events].sort((a,b)=>(a.at?.seconds||0)-(b.at?.seconds||0))){const when=v.at?.seconds?new Date(v.at.seconds*1000).toLocaleDateString('ru-RU')+': ':'';detail.append(el('p',when+(v.action==='pay'?'Оплата подтверждена; до '+displayDate(v.end):displayDate(v.from)+' → '+displayDate(v.end)+(v.reason?' · '+v.reason:'')),'msg'));}
  }
@@ -92,5 +95,5 @@ export function coursePanel(env){
  }
  $('newCourse').onclick=()=>{try{purchase(env.services(),()=>say('Курс добавлен ✓'));}catch(e){say(e.message);}};filter.onchange=render;search.addEventListener('input',render);
  function clear(){stop?.();logStop?.();stop=logStop=null;clearInterval(timer);rows=[];sel=null;events=[];search.value='';filter.value='';list.replaceChildren();detail.replaceChildren();say('');document.querySelectorAll('dialog.course-dialog').forEach(d=>d.close());}
- return {visitLabels,showList(){if(sel!==null)show(null);},newRequests:()=>rows.filter(isNewCourse),isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null)),start(){clear();stop=onSnapshot(collection(db,'courses'),{includeMetadataChanges:true},snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.(snap.metadata.fromCache?'stale':'ready');},e=>{rows=[];render();env.onChange?.('error');say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
+ return {visitLabels,showList(){if(sel!==null)show(null);},newRequests:()=>rows.filter(c=>!c.deletePhase&&isNewCourse(c)),isDeleting:id=>rows.some(c=>c.id===id&&['verify','ready'].includes(c.deletePhase)),isClosed:id=>rows.some(c=>c.id===id&&(c.closedAt!=null||c.deletedAt!=null||c.deletePhase)),start(){clear();stop=onSnapshot(collection(db,'courses'),{includeMetadataChanges:true},snap=>{rows=snap.docs.map(s=>({...s.data(),id:s.id}));render();env.onChange?.(snap.metadata.fromCache?'stale':'ready');},e=>{rows=[];render();env.onChange?.('error');say('Не удалось загрузить курсы: '+e.message);});timer=setInterval(render,60000);},clear,render};
 }
