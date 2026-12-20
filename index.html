@@ -31,7 +31,16 @@ h1,h2,h3{font-family:var(--serif);font-weight:500}
 section{padding:96px 0;position:relative}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
-.az-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,2.4vw,28px);margin-top:34px}
+.az-gallery-grid{--gallery-gap:clamp(14px,2.4vw,28px);display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - var(--gallery-gap) - var(--gallery-gap))/3);gap:var(--gallery-gap);margin-top:34px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
+.az-gallery-grid::-webkit-scrollbar{display:none}
+.az-gallery-grid > .az-gallery-card{margin:0;min-width:0;scroll-snap-align:start}
+.az-gallery-grid:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+.az-gallery-nav{display:flex;justify-content:center;gap:12px;margin-top:16px}
+.az-gallery-nav[hidden]{display:none}
+.az-gallery-nav button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--line);border-radius:50%;color:var(--gold);background:var(--card);font-size:22px;line-height:1}
+.az-gallery-nav button:hover{border-color:var(--gold)}
+.az-gallery-nav button[data-unavailable]{visibility:hidden}
+.az-gallery-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 .az-gallery-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card)}
 .az-gallery-link{display:block;cursor:zoom-in;overflow:hidden;aspect-ratio:4/5}
 .az-gallery-link:focus-visible{outline:3px solid var(--gold);outline-offset:-4px}
@@ -45,7 +54,7 @@ section{padding:96px 0;position:relative}
 .az-gallery-dialog h3{font-size:22px;color:var(--gold);padding-left:4px}
 .az-gallery-dialog button{padding:4px 10px;min-height:40px;min-width:40px;border:1px solid var(--line);border-radius:8px}
 .az-gallery-controls{display:flex;justify-content:center;align-items:center;gap:12px}
-@media(max-width:670px){.az-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,20px);margin:24px 0 0}}
+@media(max-width:670px){.az-gallery-grid{--gallery-gap:clamp(10px,2vw,20px);grid-auto-columns:calc((100% - var(--gallery-gap))/2);margin-top:24px}.az-gallery-nav{display:none}}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -281,11 +290,15 @@ input.bad,select.bad{border-color:#e07a5f}
  <div class="wrap">
   <h2 class="sec-title gold">Галерея</h2>
   <p class="sec-sub">Кабинет и детали, которые создают атмосферу студии.</p>
-  <div class="az-gallery-grid" data-gallery-group>
+  <div class="az-gallery-grid" id="az-gallery-strip" data-gallery-group tabindex="0" role="region" aria-label="Лента фотографий студии">
 <figure class="az-gallery-card az-gallery-massage"><a class="az-gallery-link" href="./gallery-massage.webp" aria-label="Открыть фото: Массаж в студии" data-caption="Массаж в студии" title="Иллюстрация сеанса"><img src="./gallery-massage.webp" alt="Иллюстрация сеанса: массажист у стола в кабинете Alzhelisa" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card az-gallery-tea"><a class="az-gallery-link" href="./gallery-tea.webp" aria-label="Открыть фото: Чайная пауза" data-caption="Чайная пауза"><img src="./gallery-tea.webp" alt="Чайный набор и бутоны роз на подносе" width="1152" height="1536" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card az-gallery-studio"><a class="az-gallery-link" href="./gallery-studio.webp" aria-label="Открыть фото: Массажный кабинет" data-caption="Массажный кабинет"><img src="./gallery-studio.webp" alt="Массажный стол, мягкий свет и светлые шторы в кабинете" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card"><a class="az-gallery-link" href="./gallery-reception.webp" aria-label="Открыть фото: Уголок студии" data-caption="Уголок студии"><img src="./gallery-reception.webp" alt="Награды 2ГИС, цветы и визитки студии Alzhelisa" width="1200" height="1600" loading="lazy" decoding="async"></a></figure>
+  </div>
+  <div class="az-gallery-nav" aria-label="Прокрутка ленты" role="group" hidden>
+   <button type="button" data-gallery-prev data-unavailable aria-controls="az-gallery-strip" aria-label="Листать фотографии влево">←</button>
+   <button type="button" data-gallery-next data-unavailable aria-controls="az-gallery-strip" aria-label="Листать фотографии вправо">→</button>
   </div>
   <dialog class="az-gallery-dialog" id="az-gallery-view" aria-labelledby="az-gallery-title">
    <header><h3 id="az-gallery-title"></h3><button type="button" data-close aria-label="Закрыть просмотр" autofocus>×</button></header>
@@ -712,6 +725,43 @@ $('#certForm').addEventListener('submit',async function(e){
 })();
 </script>
 <script>
+(() => {
+ const strip=document.getElementById('az-gallery-strip');
+ if(!strip)return;
+ const nav=strip.nextElementSibling;
+ const prev=nav.querySelector('[data-gallery-prev]'),next=nav.querySelector('[data-gallery-next]');
+ const motion=window.matchMedia('(prefers-reduced-motion: reduce)');
+ function refresh(){
+  const end=strip.scrollWidth-strip.clientWidth;
+  const left=strip.scrollLeft>2,right=end-strip.scrollLeft>2;
+  const active=document.activeElement;
+  nav.hidden=end<=2;
+  prev.toggleAttribute('data-unavailable',!left);
+  next.toggleAttribute('data-unavailable',!right);
+  if(active===prev&&!left)(right?next:strip).focus({preventScroll:true});
+  if(active===next&&!right)(left?prev:strip).focus({preventScroll:true});
+ }
+ function move(direction){
+  const a=strip.children[0],b=strip.children[1];
+  if(!a||!b)return;
+  const step=b.getBoundingClientRect().left-a.getBoundingClientRect().left;
+  const limit=strip.scrollWidth-strip.clientWidth;
+  const target=Math.min(limit,Math.max(0,strip.scrollLeft+step*direction));
+  strip.scrollTo({left:target,behavior:motion.matches?'auto':'smooth'});
+ }
+ prev.addEventListener('click',()=>move(-1));
+ next.addEventListener('click',()=>move(1));
+ strip.addEventListener('scroll',refresh,{passive:true});
+ strip.addEventListener('keydown',e=>{
+  if(e.target!==strip||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault();move(e.key==='ArrowLeft'?-1:1);
+  }
+ });
+ window.addEventListener('resize',refresh,{passive:true});
+ if(typeof ResizeObserver==='function')new ResizeObserver(refresh).observe(strip);
+ refresh();
+})();
 (() => {
  const modal=document.getElementById('az-gallery-view');
  if(!modal||typeof modal.showModal!=='function')return;
