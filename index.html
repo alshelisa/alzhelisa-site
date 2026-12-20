@@ -119,6 +119,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
     <li><a href="#services" data-s="services">Услуги</a></li>
     <li><a href="#certificates" data-s="certificates">Сертификаты</a></li>
     <li><a href="#about" data-s="about">О студии</a></li>
+    <li><a href="#reviews" data-s="reviews">Отзывы</a></li>
     <li><a href="#gallery" data-s="gallery">Галерея</a></li>
     <li><a href="#training" data-s="training">Обучение</a></li>
     <li><a href="#contacts" data-s="contacts">Контакты</a></li>
@@ -308,6 +309,78 @@ input.bad,select.bad{border-color:#e07a5f}
 
 </section>
 
+<style>
+#reviews{border-top:1px solid rgba(232,181,104,.15)}
+#reviews .az-gallery-shell{margin-top:0}
+#reviews .az-gallery-grid[hidden]{display:none}
+#reviews .az-review-card{min-width:0;padding:clamp(12px,2vw,22px);display:flex;flex-direction:column;gap:8px}
+.az-review-stars{color:var(--gold);font-size:clamp(15px,2vw,20px);letter-spacing:1px;white-space:nowrap}
+.az-review-name{font-size:clamp(20px,2.3vw,26px);line-height:1.1;overflow-wrap:anywhere;color:var(--gold)}
+.az-review-quote,.az-review-full{white-space:pre-wrap;overflow-wrap:anywhere}
+.az-review-quote{font-size:clamp(12px,1.28vw,15px)}
+.az-review-more{align-self:flex-start;margin-top:auto;min-height:44px;color:var(--gold);text-decoration:underline;text-underline-offset:3px;font-size:13px;text-align:left}
+.az-review-state{text-align:center;color:var(--muted)}
+.az-review-form{max-width:730px;margin:34px auto 0;padding:clamp(16px,4vw,28px);border:1px solid var(--line);border-radius:16px;background:var(--card);display:grid;gap:14px}
+.az-review-form h3{font-size:29px;color:var(--gold);line-height:1}
+.az-review-form label,.az-review-form legend{font-size:14px}
+.az-review-field{display:grid;gap:5px}
+.az-review-field input,.az-review-form textarea{font:inherit;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--bg2);width:100%;min-width:0;font-size:16px}
+.az-review-form textarea{resize:vertical;min-height:94px}
+.az-review-form fieldset{border:0;min-width:0}
+.az-review-rating{display:flex;gap:4px;margin-top:2px}
+.az-review-rating label{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:8px;border:1px solid var(--line);cursor:pointer;color:var(--muted)}
+.az-review-rating label[data-lit]{color:var(--gold);background:var(--card)}
+.az-review-rating label:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.az-review-rating label span{font-size:21px}
+.az-review-rating input{position:absolute;width:1px;height:1px;opacity:0}
+.az-review-form .btn{justify-self:start}
+.az-review-form .btn:disabled{opacity:.6;cursor:wait}
+.az-review-hint,.az-review-message{color:var(--muted);font-size:13px}
+.az-review-message:empty{display:none}
+.az-review-dialog{width:min(90vw,620px);padding:20px}
+.az-review-dialog .az-review-full{padding:16px 4px 2px}
+@media(max-width:1050px){#top-bar #menu{max-height:calc(100dvh - 78px);overflow:auto}}
+@media(max-width:670px){
+ #reviews .az-review-card{padding:12px 11px}
+ #reviews .az-gallery-nav{inset-inline:-15px}
+ .az-review-form{margin-top:22px}
+}
+</style>
+<section id="reviews" aria-labelledby="az-reviews-heading">
+ <div class="wrap">
+  <h2 class="sec-title gold" id="az-reviews-heading">Отзывы о студии</h2>
+  <p class="sec-sub">Впечатления после визита в Alzhelisa</p>
+    <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
+  <p id="az-reviews-state" class="az-review-state" role="status">Загружаем отзывы…</p>
+  <div class="az-gallery-shell">
+   <div id="az-reviews-strip" class="az-gallery-grid" data-gallery-group tabindex="0" role="region" aria-label="Лента отзывов" hidden></div>
+   <div class="az-gallery-nav" aria-label="Прокрутка отзывов" role="group" hidden>
+    <button type="button" data-gallery-prev data-unavailable aria-controls="az-reviews-strip" aria-label="Листать отзывы влево">←</button>
+    <button type="button" data-gallery-next data-unavailable aria-controls="az-reviews-strip" aria-label="Листать отзывы вправо">→</button>
+   </div>
+  </div>
+  <form id="az-review-form" class="az-review-form" aria-labelledby="az-review-form-title">
+   <h3 id="az-review-form-title">Оставить отзыв</h3>
+   <label class="az-review-field">Имя<input name="name" autocomplete="given-name" maxlength="60" required></label>
+   <fieldset id="az-review-rating"><legend>Оценка</legend><div class="az-review-rating">
+   <label><input type="radio" name="rating" value="1" aria-label="1 из 5" required><span aria-hidden="true">★</span></label>
+   <label><input type="radio" name="rating" value="2" aria-label="2 из 5" required><span aria-hidden="true">★</span></label>
+   <label><input type="radio" name="rating" value="3" aria-label="3 из 5" required><span aria-hidden="true">★</span></label>
+   <label><input type="radio" name="rating" value="4" aria-label="4 из 5" required><span aria-hidden="true">★</span></label>
+   <label><input type="radio" name="rating" value="5" aria-label="5 из 5" required><span aria-hidden="true">★</span></label>
+   </div></fieldset>
+   <label class="az-review-field">Текст отзыва<textarea name="text" rows="4" maxlength="1000" required></textarea></label>
+   <p class="az-review-hint">После модерации имя, оценка и текст будут видны на сайте. Не указывайте телефон и другие личные данные.</p>
+   <button class="btn sm" id="az-review-send" type="submit">Опубликовать</button>
+   <p class="az-review-message" id="az-review-message" role="status" aria-live="polite"></p>
+  </form>
+  <dialog id="az-review-dialog" class="az-gallery-dialog az-review-dialog" aria-labelledby="az-review-dialog-title">
+   <header><h3 id="az-review-dialog-title"></h3><button type="button" data-review-close aria-label="Закрыть отзыв" autofocus>×</button></header>
+   <div class="az-review-dialog-rating"></div><p class="az-review-full"></p>
+  </dialog>
+ </div>
+</section>
+
 <!-- ГАЛЕРЕЯ -->
 <section id="gallery" style="background:var(--bg2);border-top:1px solid rgba(232,181,104,.15)">
  <div class="wrap">
@@ -475,14 +548,20 @@ input.bad,select.bad{border-color:#e07a5f}
 </div>
 
 <script type="module">
+import {mountPublicReviews} from './reviews.js?v=1';
 import {buyCourse} from './courses.js';
 import {watchDenominations} from './certificate-denominations.js?v=6.29';
 import {courseType} from './course-model.js';
 import { db } from './fb.js';
-import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, onSnapshot, addDoc, serverTimestamp, query, where } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { watchSchedule, watchBusy, createBooking, availableSlots, localNow, parseDay, dateText, displayDate, weekday, slotText, timeText, WEEKDAYS, fitsSchedule } from './booking.js';
 import { DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink } from "./content.js";
 import { attachPhoneMask, validPhone, PHONE_PREFIX } from "./phone.js";
+mountPublicReviews(document.getElementById('reviews'),{
+ watch:(next,error)=>onSnapshot(query(collection(db,'reviews'),where('status','==','published')),{includeMetadataChanges:true},next,error),
+ submit:data=>addDoc(collection(db,'reviews'),data),
+ now:serverTimestamp
+});
 (function(){
 var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
  var DATA={massage:[],spa:[],care:[]};
@@ -820,6 +899,7 @@ document.querySelectorAll('.az-gallery-grid[data-gallery-group]').forEach(strip=
  prev.addEventListener('click',()=>move(-1));
  next.addEventListener('click',()=>move(1));
  strip.addEventListener('scroll',refresh,{passive:true});
+ strip.addEventListener('az-gallery-refresh',refresh);
  strip.addEventListener('keydown',e=>{
   if(e.target!==strip||e.altKey||e.ctrlKey||e.metaKey)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){

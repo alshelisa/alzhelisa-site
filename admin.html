@@ -164,6 +164,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="clientsTab" type="button" aria-controls="clientsPanel" aria-pressed="false">Клиенты</button>
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
+   <button id="reviewsTab" type="button" aria-controls="reviewsPanel" aria-pressed="false">Отзывы <span id="reviewsCount" class="badge new hidden">0</span></button>
    <button id="financeTab" type="button" aria-controls="financePanel" aria-pressed="false">Финансы</button>
   </nav>
   <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
@@ -172,6 +173,21 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
   </nav>
+     <section id="reviewsPanel" class="hidden" aria-labelledby="reviewsHeading">
+    <style>
+    .az-moderation-card{margin-top:12px;min-width:0}
+    .az-moderation-title{display:flex;align-items:baseline;justify-content:space-between;gap:14px;overflow-wrap:anywhere}
+    .az-moderation-title h3{margin:0;color:var(--gold,#f0c27a)}
+    .az-moderation-card .az-review-stars{color:var(--gold,#f0c27a);letter-spacing:2px}
+    .az-moderation-card .az-review-full{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 12px}
+    </style>
+    <div class="top"><h2 id="reviewsHeading" class="section-title">Отзывы</h2></div>
+    <p class="msg">На сайте видны только опубликованные отзывы.</p>
+    <div class="booking-tools"><label>Показать<select data-review-filter><option value="pending">На модерации</option><option value="published">Опубликованные</option><option value="rejected">Отклонённые</option></select></label></div>
+    <p class="msg" data-review-action-msg role="status"></p>
+    <p class="msg" data-review-state role="status">Загружаем отзывы…</p>
+    <div data-review-list></div>
+   </section>
   <section id="servicesPanel" class="hidden" aria-labelledby="servicesHeading">
    <div class="top">
     <h2 id="servicesHeading" class="section-title">Услуги и цены</h2>
@@ -363,6 +379,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </dialog>
 
 <script type="module">
+import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.32';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
@@ -387,7 +404,7 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','finance'],editor:['services','denominations','about','contacts']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','about','contacts']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services'};
 let activeAdminGroup='studio';
@@ -468,6 +485,15 @@ const daily=dailySummary({
  })
 });
 const certificateDenominations=denominationEditor(db,$('denominationsPanel'));
+const reviews=mountAdminReviews({
+ host:$('reviewsPanel'),badge:$('reviewsCount'),
+ watch:(next,error)=>onSnapshot(collection(db,'reviews'),{includeMetadataChanges:true},next,error),
+ moderate:(id,from,to)=>runTransaction(db,async tx=>{
+  const ref=doc(db,'reviews',id),snap=await tx.get(ref);
+  if(!snap.exists()||snap.data().status!==from||!reviewTransition(from,to))throw Error('review-changed');
+  tx.update(ref,{status:to,moderatedAt:serverTimestamp()});
+ })
+});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -483,7 +509,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();
+  certificateDenominations.clear();reviews.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -494,7 +520,7 @@ onAuthStateChanged(auth, user => {
     lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    certificateDenominations.start();
+    certificateDenominations.start();reviews.start();
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
