@@ -31,7 +31,9 @@ h1,h2,h3{font-family:var(--serif);font-weight:500}
 section{padding:96px 0;position:relative}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
-.az-gallery-grid{--gallery-gap:clamp(10px,2vw,20px);display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3 * var(--gallery-gap))/4);gap:var(--gallery-gap);margin-top:34px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
+.az-gallery-shell{position:relative;min-width:0;margin-top:34px}
+.az-gallery-shell.az-documents-shell{margin-top:0}
+.az-gallery-grid{--gallery-gap:clamp(10px,2vw,20px);display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 3 * var(--gallery-gap))/4);gap:var(--gallery-gap);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}
 .az-gallery-grid::-webkit-scrollbar{display:none}
 .az-gallery-grid > .az-gallery-card{margin:0;min-width:0;scroll-snap-align:start}
 .az-gallery-grid .az-gallery-link{aspect-ratio:891/1250}
@@ -55,7 +57,14 @@ section{padding:96px 0;position:relative}
 .az-gallery-dialog h3{font-size:22px;color:var(--gold);padding-left:4px}
 .az-gallery-dialog button{padding:4px 10px;min-height:40px;min-width:40px;border:1px solid var(--line);border-radius:8px}
 .az-gallery-controls{display:flex;justify-content:center;align-items:center;gap:12px}
-@media(max-width:670px){.az-gallery-grid{grid-auto-columns:calc((100% - var(--gallery-gap))/2);margin-top:24px}.az-gallery-nav{display:none}}
+@media(max-width:670px){
+ .az-gallery-shell{margin-top:24px}
+ .az-gallery-grid{grid-auto-columns:calc((100% - var(--gallery-gap))/2)}
+ .az-gallery-nav{position:absolute;z-index:1;inset:0 -12px;margin:0;align-items:center;justify-content:space-between;pointer-events:none}
+ .az-gallery-nav button{position:relative;isolation:isolate;flex:0 0 44px;border:0;background:none;pointer-events:auto}
+ .az-gallery-nav button::before{content:"";position:absolute;z-index:-1;inset:4px;border:1px solid rgba(240,194,122,.55);border-radius:50%;background:rgba(21,12,7,.64)}
+ .az-gallery-nav button:active::before{background:rgba(21,12,7,.83)}
+}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -233,7 +242,6 @@ input.bad,select.bad{border-color:#e07a5f}
 .about-intro{grid-area:intro}.about .facts{grid-area:facts}
 .about-documents{grid-area:docs;min-width:0}
 .about-documents h3{color:var(--gold);font-size:clamp(24px,3vw,32px);margin-bottom:12px}
-.az-gallery-grid.az-documents-grid{margin-top:0}
 .az-documents-grid .az-document-link{padding:6px}
 .az-documents-grid .az-document-link img{object-fit:contain;object-position:center}
 .az-documents-grid .az-document-link:hover img{transform:none}
@@ -266,6 +274,7 @@ input.bad,select.bad{border-color:#e07a5f}
   </div>
   <div class="about-documents" aria-labelledby="about-documents-title">
    <h3 id="about-documents-title">Дипломы и сертификаты</h3>
+   <div class="az-gallery-shell az-documents-shell">
    <div class="az-gallery-grid az-documents-grid" id="az-documents-strip" data-gallery-group tabindex="0" role="region" aria-labelledby="about-documents-title">
    <figure class="az-gallery-card"><a href="./studio-document-1.webp" class="az-gallery-link az-document-link" data-caption="Документ 1" aria-label="Открыть документ 1"><img alt="Документ об образовании или профессиональном обучении, 1 из 4" src="./studio-document-1.webp" width="1250" height="899" loading="lazy" decoding="async"></a></figure>
    <figure class="az-gallery-card az-document-portrait"><a href="./studio-document-2.webp" class="az-gallery-link az-document-link" data-caption="Документ 2" aria-label="Открыть документ 2"><img alt="Документ об образовании или профессиональном обучении, 2 из 4" src="./studio-document-2.webp" width="891" height="1250" loading="lazy" decoding="async"></a></figure>
@@ -275,6 +284,7 @@ input.bad,select.bad{border-color:#e07a5f}
    <div class="az-gallery-nav" aria-label="Прокрутка дипломов и сертификатов" role="group" hidden>
     <button type="button" data-gallery-prev data-unavailable aria-controls="az-documents-strip" aria-label="Листать документы влево">←</button>
     <button type="button" data-gallery-next data-unavailable aria-controls="az-documents-strip" aria-label="Листать документы вправо">→</button>
+   </div>
    </div>
   </div>
   <div class="facts" id="about-facts" aria-label="Студия в цифрах">
@@ -292,6 +302,7 @@ input.bad,select.bad{border-color:#e07a5f}
  <div class="wrap">
   <h2 class="sec-title gold">Галерея</h2>
   <p class="sec-sub">Кабинет и детали, которые создают атмосферу студии.</p>
+  <div class="az-gallery-shell">
   <div class="az-gallery-grid" id="az-gallery-strip" data-gallery-group tabindex="0" role="region" aria-label="Лента фотографий студии">
 <figure class="az-gallery-card az-gallery-massage"><a class="az-gallery-link" href="./gallery-massage.webp" aria-label="Открыть фото: Массаж в студии" data-caption="Массаж в студии" title="Иллюстрация сеанса"><img src="./gallery-massage.webp" alt="Иллюстрация сеанса: массажист у стола в кабинете Alzhelisa" width="1096" height="1436" loading="lazy" decoding="async"></a></figure>
 <figure class="az-gallery-card az-gallery-tea"><a class="az-gallery-link" href="./gallery-tea.webp" aria-label="Открыть фото: Чайная пауза" data-caption="Чайная пауза"><img src="./gallery-tea.webp" alt="Чайный набор и бутоны роз на подносе" width="1152" height="1536" loading="lazy" decoding="async"></a></figure>
@@ -301,6 +312,7 @@ input.bad,select.bad{border-color:#e07a5f}
   <div class="az-gallery-nav" aria-label="Прокрутка ленты" role="group" hidden>
    <button type="button" data-gallery-prev data-unavailable aria-controls="az-gallery-strip" aria-label="Листать фотографии влево">←</button>
    <button type="button" data-gallery-next data-unavailable aria-controls="az-gallery-strip" aria-label="Листать фотографии вправо">→</button>
+  </div>
   </div>
   <dialog class="az-gallery-dialog" id="az-gallery-view" aria-labelledby="az-gallery-title">
    <header><h3 id="az-gallery-title"></h3><button type="button" data-close aria-label="Закрыть просмотр" autofocus>×</button></header>
