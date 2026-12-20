@@ -51,7 +51,7 @@ export function birthdaysOnDay(profiles,day){
  }).sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id)).map(({id,name})=>({id,name}));
 }
 
-const emptyStats=()=>({visits:0,cents:0,missing:0});
+const emptyStats=()=>({visits:0,cents:0,missing:0,latestVisitDay:null});
 export function clientStatisticsIndex(records,linkId,offset,parentDeleting,onlyId=null){
  const linked={}, stats=new Map(), visited=new Set();
  function entry(id){
@@ -64,7 +64,11 @@ export function clientStatisticsIndex(records,linkId,offset,parentDeleting,onlyI
    const id=linkId(kind,d.id);
    if(!id||(onlyId!==null&&id!==onlyId)||(kind==='bookings'&&parentDeleting(d)))return false;
    if(kind==='bookings'&&d.status==='completed'&&!visited.has(d.id)){
-    visited.add(d.id);entry(id).visits++;
+    visited.add(d.id);
+    const client=entry(id);client.visits++;
+    // Calendar day of the visit, not the date an admin changed its status.
+    if(Number.isInteger(d.day)&&d.day>=0&&d.day<=2932896&&
+       (client.latestVisitDay===null||d.day>client.latestVisitDay))client.latestVisitDay=d.day;
    }
    return true;
   });
@@ -369,7 +373,7 @@ export function clientPanel(env){
   items.sort((a,b)=>b.when-a.when||b.id.localeCompare(a.id));
   return {items,owned,certificateUse:source.certificates.filter(c=>!c.deletePhase&&c.paidAt&&['confirmed','completed'].includes(c.status)&&items.some(b=>b.kind==='bookings'&&b.record.certificateId===c.id&&b.status!=='cancelled'))};
  }
- function dayLabel(d){return Number.isInteger(d)&&d>0?env.date(d):'Дата не указана';}
+ function dayLabel(d){return Number.isInteger(d)&&d>0&&d<=2932896?env.date(d):'Дата не указана';}
  function timeLabel(m){
   if(!Number.isInteger(m)||m<0||m>1439)return '';
   return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
@@ -396,7 +400,8 @@ export function clientPanel(env){
   };
   const grid=el('div',null,'client-stat-grid');
   grid.append(metric(stats?String(stats.visits):'—','Выполнено посещений'),
-   metric(stats?money(stats.cents/100):'—','Поступления от клиента'));
+   metric(stats?money(stats.cents/100):'—','Поступления от клиента'),
+   metric(stats?.latestVisitDay!=null?env.date(stats.latestVisitDay):'—','Последнее посещение'));
   const panel=box(row(title,period),grid);
   panel.classList.add('client-statistics');
   if(stats?.missing)panel.append(el('p','В сумму не вошли операции без сохранённой стоимости.','client-sub'));

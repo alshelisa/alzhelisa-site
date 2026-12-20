@@ -19,7 +19,7 @@
 #clientEditor:empty{display:none}
 
 .client-statistics{border-color:#8b6239}
-.client-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+.client-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}
 .client-stat-metric{display:grid;gap:4px;min-width:0}
 .client-stat-metric+.client-stat-metric{border-left:1px solid var(--line);padding-left:20px}
 .client-stat-metric strong{color:var(--gold);font-size:clamp(19px,4vw,30px);line-height:1.2}
@@ -33,3 +33,9 @@
 .client-list .client-list-revenue small{font-size:11px}
 .client-list button .client-list-arrow:last-child{margin-left:2px;flex:none}
 @media(max-width:540px){.client-list-controls{grid-template-columns:minmax(0,1fr)}.client-list button{gap:8px}.client-list .client-list-revenue strong{font-size:14px}}
+
+.client-stat-metric:last-child strong{font-size:clamp(18px,3.3vw,26px);font-variant-numeric:tabular-nums}
+@media(max-width:520px){
+ .client-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:9px}
+ .client-stat-metric:last-child{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);padding:9px 0 0}
+}
