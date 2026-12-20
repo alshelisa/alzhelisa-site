@@ -10,6 +10,12 @@ const statusNotice=states=>states.includes('error')?'Не удалось заг�
 const visible=d=>d&&d.deletedAt==null&&!d.deletePhase;
 const sessionStorageKey='alzhelisa.admin.daily-summary';
 const node=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
+function greeting(minute){
+ if(minute>=330&&minute<=720)return 'Доброе утро, Алена!';
+ if(minute>=721&&minute<=1080)return 'Добрый день, Алена!';
+ if(minute>=1081&&minute<=1410)return 'Добрый вечер, Алена!';
+ return 'Доброй ночи, Алена!';
+}
 const time=minute=>String(Math.floor(minute/60)).padStart(2,'0')+':'+String(Math.floor(minute%60)).padStart(2,'0');
 
 export function dailySummary(env){
@@ -55,7 +61,7 @@ export function dailySummary(env){
   const split={bookings:0,courses:0,certificates:0};for(const row of requests)split[row.kind]++;
   label(q('.daily-date'),dateFormat.format(new Date(day*86400000)));
   label(q('.daily-asof'),'На '+time(minute)+' по времени студии');
-  label(q('#dailyTitle'),view==='summary'?'Добрый день!':'Итоги дня');
+  label(q('#dailyTitle'),view==='summary'?greeting(minute):'Итоги дня');
   q('.daily-welcome').hidden=view!=='summary';
   q('.daily-results').hidden=view!=='results';
   if(view==='results'){
