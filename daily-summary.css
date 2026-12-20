@@ -40,3 +40,13 @@
  #dailySummary .daily-jump{font-size:13px}
  #dailySummary .daily-foot button{padding:8px 12px}
 }
+
+.daily-birthdays{margin-top:15px;padding:11px 14px 5px;border:1px solid #986c3b;border-radius:13px;background:#352317}
+.daily-birthdays h3{display:flex;align-items:center;gap:8px;margin:0 0 3px;color:#ffd49c;font-size:16px}
+.daily-birthday-count{border-radius:99px;border:1px solid #8b6035;background:#51371e;padding:2px 7px;font-size:12px}
+.daily-birthday-list{list-style:none;margin:0;padding:0;max-height:128px;overflow:auto;scrollbar-color:#b58555 #352317}
+.daily-birthday-list li+li{border-top:1px solid #65472e}
+#dailySummary .daily-birthday-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-radius:7px;background:none;padding:8px 1px;font-size:14px;min-height:36px;text-align:left;overflow-wrap:anywhere}
+#dailySummary .daily-birthday-button span{color:#e9b478;text-align:right;font-size:13px;flex-shrink:0}
+#dailySummary .daily-birthday-button:focus-visible{outline-offset:-2px}
+@media(max-width:390px){#dailySummary .daily-birthday-button span{max-width:90px}.daily-birthdays{padding-inline:9px}}

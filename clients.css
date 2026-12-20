@@ -17,3 +17,12 @@
 
 .client-dialog.client-inline{position:static;inset:auto;width:100%;margin:0 0 16px;max-height:none;overflow:visible}
 #clientEditor:empty{display:none}
+
+.client-statistics{border-color:#8b6239}
+.client-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+.client-stat-metric{display:grid;gap:4px;min-width:0}
+.client-stat-metric+.client-stat-metric{border-left:1px solid var(--line);padding-left:20px}
+.client-stat-metric strong{color:var(--gold);font-size:clamp(19px,4vw,30px);line-height:1.2}
+.client-stat-metric span{font-size:13px}
+.client-statistics>.client-sub{margin:9px 0 0}
+@media(max-width:440px){.client-stat-metric+.client-stat-metric{padding-left:9px}.client-stat-metric:first-child{padding-right:6px}}

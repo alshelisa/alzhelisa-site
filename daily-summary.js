@@ -15,6 +15,7 @@ const time=minute=>String(Math.floor(minute/60)).padStart(2,'0')+':'+String(Math
 export function dailySummary(env){
  const {host,trigger}=env,q=s=>host.querySelector(s);
  const buttons=[...host.querySelectorAll('[data-summary-tab]')], list=q('.daily-list');
+ let birthdayKey='';
  let kind='today',view='summary',timer=0, listKey='', activeAccount=null, fallbackAccount=null, pending=false;
  const label=(element,s)=>{if(element.textContent!==s)element.textContent=s;};
  const close=()=>{if(host.open)host.close();};
@@ -25,6 +26,24 @@ export function dailySummary(env){
   const detail=node('span','','daily-row-detail');detail.append(node('strong',title),node('small',meta));
   b.append(node('span',column,'daily-row-key'),detail,node('span',statusText[state]||'Новая','daily-status '+state),node('span','›','daily-arrow'));
   b.onclick=()=>navigate(()=>env.open(source,d));return b;
+ }
+ function renderBirthdays(day){
+  const panel=q('.daily-birthdays'),list=q('.daily-birthday-list');
+  const matches=day==null?[]:env.birthdays(day);
+  const key=JSON.stringify(matches);
+  panel.hidden=matches.length===0;
+  if(key===birthdayKey)return;
+  birthdayKey=key;
+  label(q('.daily-birthday-count'),matches.length?String(matches.length):'');
+  const focused=list.contains(document.activeElement)?document.activeElement.dataset.birthdayClient:null;
+  const rows=matches.map(({id,name})=>{
+   const li=node('li'),button=node('button','','daily-birthday-button');
+   button.type='button';button.dataset.birthdayClient=id;
+   button.append(node('strong',name),node('span','Открыть карточку ›'));
+   button.onclick=()=>navigate(()=>env.openClient(id));li.append(button);return li;
+  });
+  list.replaceChildren(...rows);
+  if(focused)(rows.find(r=>r.firstChild.dataset.birthdayClient===focused)?.firstChild||q('#dailyTitle')).focus({preventScroll:true});
  }
  function render(){
   if(!host.open)return;
@@ -54,6 +73,7 @@ export function dailySummary(env){
    }else{label(q('#dailyMoney'),'—');label(q('#dailyFinanceNote'),'');}
    return;
   }
+  renderBirthdays(day);
   label(q('#dailyTodayNum'),todayReady?String(today.length):'—');
   label(q('#dailyTodayNote'),todayReady?'Не завершено: '+(today.length-done)+' · выполнено: '+done:statusNotice([states.bookings]));
   label(q('#dailyNewNum'),allReady?String(requests.length):'—');
@@ -106,7 +126,7 @@ export function dailySummary(env){
  return {
   auth(user){
    if(!user){
-    activeAccount=fallbackAccount=null;pending=false;close();clearInterval(timer);list.replaceChildren();listKey='';
+    activeAccount=fallbackAccount=null;pending=false;close();clearInterval(timer);list.replaceChildren();listKey='';renderBirthdays(null);
     for(const id of ['dailyTodayNum','dailyNewNum','dailyDone','dailyMoney'])label(q('#'+id),'—');
     for(const s of ['#dailyTodayNote','#dailyNewNote','#dailyDoneNote','#dailyMoneyNote','#dailyFinanceNote','[data-daily-money]'])for(const e of host.querySelectorAll(s))label(e,'');
     try{sessionStorage.removeItem(sessionStorageKey);}catch{}return;

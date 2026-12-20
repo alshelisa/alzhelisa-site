@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Управление — Alzhelisa</title>
-<link rel="stylesheet" href="./clients.css?v=6.23">
+<link rel="stylesheet" href="./clients.css?v=6.30">
 <link rel="stylesheet" href="./finance.css?v=6.24">
-<link rel="stylesheet" href="./daily-summary.css?v=6.26">
+<link rel="stylesheet" href="./daily-summary.css?v=6.30">
 <link rel="stylesheet" href="./certificate-denominations.css?v=6.29">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
@@ -329,6 +329,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="dailyTodayTab" type="button" class="daily-card" role="tab" data-summary-tab="today" aria-controls="dailyListPanel" aria-selected="true"><b>Записи на сегодня</b><strong id="dailyTodayNum">—</strong><small id="dailyTodayNote"></small></button>
    <button id="dailyNewTab" type="button" class="daily-card" role="tab" data-summary-tab="new" aria-controls="dailyListPanel" aria-selected="false" tabindex="-1"><b>Новые заявки</b><strong id="dailyNewNum">—</strong><small id="dailyNewNote"></small></button>
   </div>
+  <section class="daily-birthdays" aria-labelledby="dailyBirthdayHeading" hidden>
+   <h3 id="dailyBirthdayHeading">Дни рождения сегодня <span class="daily-birthday-count"></span></h3>
+   <ul class="daily-birthday-list"></ul>
+  </section>
   <section id="dailyListPanel" class="daily-content" role="tabpanel" aria-labelledby="dailyTodayTab">
    <div class="daily-subhead"><h3 id="dailyListHeading">Записи на сегодня</h3><button class="daily-jump" id="dailyListJump" type="button">К расписанию ›</button></div>
    <div class="daily-list" tabindex="0" aria-labelledby="dailyListHeading" role="region"></div>
@@ -353,7 +357,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js?v=6.22';
-import {clientPanel,clientPhone} from './clients.js?v=6.23';
+import {clientPanel,clientPhone} from './clients.js?v=6.30';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -363,7 +367,7 @@ import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp
 
 import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.24';
 import {financePanel} from './finance.js?v=6.28';
-import {dailySummary} from './daily-summary.js?v=6.28';
+import {dailySummary} from './daily-summary.js?v=6.30';
 import {denominationEditor} from './certificate-denominations.js?v=6.29';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
@@ -405,6 +409,7 @@ for(const key of adminSections)$(key+'Tab').addEventListener('click',
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
+const parentDeleting=b=>(b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&(c.deletePhase||c.deletedAt!=null)));
 const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();finance.render();}});
 const clients=clientPanel({
  host:$('clientContent'),editor:$('clientEditor'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
@@ -413,6 +418,7 @@ const clients=clientPanel({
  records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
  onLinks:()=>{renderBookings();renderNewRequests();renderCerts();courses.render();},
  sourcesPending:()=>Object.values(queueSources).some(state=>state!=='ready'),
+ parentDeleting,offset:()=>schedule?.utcOffsetMinutes??300,
  openRecord:(kind,data)=>{
   if(kind==='bookings')openCertificateBooking(data);
   else if(kind==='certificates')openCertificate(data.id);
@@ -441,7 +447,7 @@ const daily=dailySummary({
  records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
  states:()=>queueSources, requests:renderedRequests, slot:slotText, date:displayDate,
  now:()=>localNow(schedule?.utcOffsetMinutes??300),offset:()=>schedule?.utcOffsetMinutes??300,
- parentDeleting:b=>(b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&(c.deletePhase||c.deletedAt!=null))),
+ parentDeleting,birthdays:day=>clients.birthdays(day),openClient:id=>clients.requestLeave(()=>clients.view(id)),
  open:(kind,d)=>clients.requestLeave(()=>{
   if(kind==='bookings')openCertificateBooking(d);
   else if(kind==='certificates')openCertificate(d.id);
@@ -626,7 +632,7 @@ function startAdminData(){
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
     bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();clients.render();finance.render();
-  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();finance.render();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
+  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();clients.render();finance.render();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
@@ -1277,7 +1283,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;if(key==='contacts'){certContact=null;renderCerts();}$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();clients.render();finance.render();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();finance.render();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();clients.render();finance.render();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();clients.render();finance.render();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};

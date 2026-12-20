@@ -2,6 +2,7 @@ import {db} from './fb.js';
 import {attachPhoneMask,formatPhone,validPhone} from './phone.js';
 import {collection,doc,onSnapshot,runTransaction,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {status as courseStatus,totals as courseTotals} from './course-model.js';
+import {financeRows} from './finance.js?v=6.28';
 
 export function clientPhone(raw){
  const d=String(raw??'').replace(/\D/g,'');
@@ -36,6 +37,29 @@ const input=(type,value='',max=100)=>{
 const field=(text,control)=>{const f=el('label',text);f.append(control);return f;};
 function area(value,max){
  const e=el('textarea');e.value=value||'';e.rows=4;e.maxLength=max;return e;
+}
+
+export function birthdaysOnDay(profiles,day){
+ if(!Number.isInteger(day))return [];
+ const date=new Date(day*86400000);
+ if(!Number.isFinite(+date))return [];
+ const monthDay=date.toISOString().slice(5,10);
+ return Array.from(profiles).filter(p=>{
+  if(typeof p.birth!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.birth)||p.birth.slice(5)!==monthDay)return false;
+  const birth=new Date(p.birth+'T00:00:00Z');
+  return Number.isFinite(+birth)&&birth.toISOString().slice(0,10)===p.birth;
+ }).sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id)).map(({id,name})=>({id,name}));
+}
+
+export function clientStatistics(records,id,linkId,offset,parentDeleting){
+ const linked={};
+ for(const kind of ['bookings','courses','certificates']){
+  linked[kind]=(records[kind]||[]).filter(d=>d?.id&&linkId(kind,d.id)===id&&d.deletedAt==null&&!d.deletePhase&&
+   (kind!=='bookings'||!parentDeleting(d)));
+ }
+ const visits=new Set(linked.bookings.filter(b=>b.status==='completed').map(b=>b.id)).size;
+ const {rows,unpriced}=financeRows(linked,offset);
+ return {visits,cents:rows.reduce((sum,r)=>sum+r.cents,0),missing:unpriced.length};
 }
 
 export function clientPanel(env){
@@ -340,7 +364,23 @@ export function clientPanel(env){
   return i.kind==='bookings'&&['new','confirmed'].includes(i.status)&&i.when>=now.day*1440+now.minute;
  }
  const byMode=(i,m)=>m==='all'||(m==='upcoming'?isFuture(i):i.status===m);
- function overview(h){
+ function statistics(id){
+  const ready=!env.sourcesPending();
+  const title=el('h3','Статистика клиента'),period=el('small','За всё время','client-sub');
+  const stats=ready?clientStatistics(env.records(),id,linkId,env.offset(),env.parentDeleting):null;
+  const metric=(value,label)=>{
+   const tile=el('div',null,'client-stat-metric');
+   tile.append(el('strong',value),el('span',label));return tile;
+  };
+  const grid=el('div',null,'client-stat-grid');
+  grid.append(metric(stats?String(stats.visits):'—','Выполнено посещений'),
+   metric(stats?money(stats.cents/100):'—','Поступления от клиента'));
+  const panel=box(row(title,period),grid);
+  panel.classList.add('client-statistics');
+  if(stats?.missing)panel.append(el('p','В сумму не вошли операции без сохранённой стоимости.','client-sub'));
+  return panel;
+ }
+ function overview(h,id){
   const content=el('div');
   const next=h.items.filter(isFuture).at(-1);
   const previous=h.items.find(i=>i.status==='completed');
@@ -349,6 +389,7 @@ export function clientPanel(env){
    const panel=box(row(el('h3','Ближайшая запись'),badgeStatus(next)),date,row(el('span',next.label+' · '+next.sub),btn('Открыть запись',()=>openItem(next))));
    panel.classList.add('client-snapshot');content.append(panel);
   }
+  content.append(statistics(id));
   const tiles=el('div',null,'client-cols');
   for(const c of h.owned.filter(c=>courseStatus(c,env.now().day)==='active')){
    const n=courseTotals(c);const bar=el('progress');bar.max=n.total;bar.value=n.done;bar.setAttribute('aria-label','Пройдено сеансов');
@@ -362,7 +403,7 @@ export function clientPanel(env){
   }
   if(tiles.childElementCount)content.append(tiles);
   if(previous)content.append(box(row(el('h3','Последний визит'),badgeStatus(previous)),el('strong',itemTime(previous)),el('p',previous.label+' · '+previous.sub),btn('Вся история',()=>tabTo('history'))));
-  if(!content.childElementCount)content.append(el('p','У клиента пока нет связанных визитов или активных услуг.','msg'));
+  if(content.childElementCount===1)content.append(el('p','У клиента пока нет связанных визитов или активных услуг.','msg'));
   return content;
  }
  function history(h){
@@ -541,10 +582,12 @@ export function clientPanel(env){
   else{
    const h=historyData(p.id);
    if(env.sourcesPending())host.append(el('p','История может быть неполной, пока загружаются записи, курсы и сертификаты.','client-sub'));
-   host.append(tab==='history'?history(h):overview(h));
+   host.append(tab==='history'?history(h):overview(h,p.id));
   }
  }
  search.addEventListener('input',render);
  env.add.onclick=()=>profileEditor({showSaved:true});
- return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave};
+ return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave,
+  birthdays:day=>authenticated()&&serverProfiles?birthdaysOnDay(profiles.values(),day):[]
+ };
 }
