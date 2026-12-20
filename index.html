@@ -385,6 +385,14 @@ input.bad,select.bad{border-color:#e07a5f}
 .cc small{letter-spacing:.2em;font-size:11px;color:var(--muted);text-transform:uppercase}
 .cc b{font-family:var(--serif);font-size:25px;font-weight:500;line-height:1.2;color:#fbe7c4}
 .cc .btn{align-self:flex-start;margin-top:12px}
+.cc-actions{display:flex;flex-direction:column;gap:6px}
+.cc-actions:not(:has(.btn:not(.hide))){display:none}
+@media(min-width:568px){
+ @supports(grid-template-rows:subgrid){
+ .cgrid .cc{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:6px}
+ .cc-actions{align-self:start}
+ }
+}
 .hours{list-style:none;color:#d6c3a8;font-size:15px;display:grid;gap:4px;margin-top:4px}
 .hours li{display:flex;justify-content:space-between;gap:14px}
 .hours li.today{color:var(--gold)}
@@ -395,8 +403,8 @@ input.bad,select.bad{border-color:#e07a5f}
   <h2 class="sec-title gold">Контакты</h2>
   <div class="orn"><i></i><svg viewBox="0 0 64 40" fill="none" stroke="#f0c27a" stroke-width="1.3"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z"/><path d="M32 28C26 26 20 20 19 11c6 1 10 5 13 11"/><path d="M32 28c6-2 12-8 13-17-6 1-10 5-13 11"/></svg><i></i></div>
   <div class="cgrid">
-   <div class="cc"><small>Телефон</small><b id="v-phone">Уточняется</b><a id="phone-link" class="btn sm ghost hide" href="#">Позвонить</a></div>
-   <div class="cc"><small>Адрес</small><b id="v-addr">Уточняется</b><button id="address-copy" class="btn sm ghost hide" data-copy="#v-addr">Скопировать адрес</button><a id="map-link" class="btn sm ghost hide" target="_blank" rel="noopener noreferrer">На карте</a></div>
+   <div class="cc"><small>Телефон</small><b id="v-phone">Уточняется</b><div class="cc-actions"><a id="phone-link" class="btn sm ghost hide" href="#">Позвонить</a></div></div>
+   <div class="cc"><small>Адрес</small><b id="v-addr">Уточняется</b><div class="cc-actions"><button id="address-copy" class="btn sm ghost hide" data-copy="#v-addr">Скопировать адрес</button><a id="map-link" class="btn sm ghost hide" target="_blank" rel="noopener noreferrer">На карте</a></div></div>
   </div>
   <div class="social"><a id="telegram-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">Telegram</a><a id="whatsapp-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="vk-link" class="btn ghost hide" target="_blank" rel="noopener noreferrer">ВКонтакте</a><button class="btn" data-book>Записаться к нам</button><button class="btn ghost" data-go="home">Наверх ↑</button></div>
  </div>
