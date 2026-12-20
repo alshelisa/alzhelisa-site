@@ -334,10 +334,46 @@ input.bad,select.bad{border-color:#e07a5f}
 </section>
 
 <!-- ОБУЧЕНИЕ -->
+<style>
+.az-gallery-grid.az-training-grid{grid-auto-columns:calc((100% - 2 * var(--gallery-gap))/3)}
+.az-training-grid .az-gallery-link{aspect-ratio:16/9}
+.az-training-grid .az-gallery-link img{object-fit:contain;object-position:center}
+.az-training-download{display:flex;justify-content:center;margin-top:22px}
+.az-training-download .btn{text-align:center;white-space:normal}
+@media(max-width:670px){
+ .az-gallery-grid.az-training-grid{grid-auto-columns:100%}
+ .az-training-shell{margin-top:16px}
+ .az-training-download{margin-top:16px}
+}
+</style>
 <section id="training" style="background:var(--bg2);border-top:1px solid rgba(232,181,104,.15)">
  <div class="wrap">
   <h2 class="sec-title gold">Обучение</h2>
-  <p class="sec-sub">Информация об обучении будет опубликована позже.</p>
+  <p class="sec-sub" id="az-training-title">Курсы лечебного массажа с проработкой триггерных точек</p>
+  <div class="az-gallery-shell az-training-shell">
+   <div class="az-gallery-grid az-training-grid" id="az-training-strip" data-gallery-group tabindex="0" role="region" aria-labelledby="az-training-title">
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-01.webp" data-caption="Слайд 1: Курсы лечебного массажа с проработкой триггерных точек" aria-label="Открыть слайд 1: Курсы лечебного массажа с проработкой триггерных точек"><img src="./alzhelisa-course-01.webp" alt="Слайд 1: Курсы лечебного массажа с проработкой триггерных точек" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-02.webp" data-caption="Слайд 2: О наших курсах" aria-label="Открыть слайд 2: О наших курсах"><img src="./alzhelisa-course-02.webp" alt="Слайд 2: О наших курсах" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-03.webp" data-caption="Слайд 3: Для кого этот курс" aria-label="Открыть слайд 3: Для кого этот курс"><img src="./alzhelisa-course-03.webp" alt="Слайд 3: Для кого этот курс" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-04.webp" data-caption="Слайд 4: Чему вы научитесь" aria-label="Открыть слайд 4: Чему вы научитесь"><img src="./alzhelisa-course-04.webp" alt="Слайд 4: Чему вы научитесь" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-05.webp" data-caption="Слайд 5: Программа курса" aria-label="Открыть слайд 5: Программа курса"><img src="./alzhelisa-course-05.webp" alt="Слайд 5: Программа курса" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-06.webp" data-caption="Слайд 6: Теория и практика" aria-label="Открыть слайд 6: Теория и практика"><img src="./alzhelisa-course-06.webp" alt="Слайд 6: Теория и практика" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-07.webp" data-caption="Слайд 7: Зоны, с которыми мы работаем" aria-label="Открыть слайд 7: Зоны, с которыми мы работаем"><img src="./alzhelisa-course-07.webp" alt="Слайд 7: Зоны, с которыми мы работаем" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-08.webp" data-caption="Слайд 8: Как проходит обучение" aria-label="Открыть слайд 8: Как проходит обучение"><img src="./alzhelisa-course-08.webp" alt="Слайд 8: Как проходит обучение" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-09.webp" data-caption="Слайд 9: Ваш преподаватель" aria-label="Открыть слайд 9: Ваш преподаватель"><img src="./alzhelisa-course-09.webp" alt="Слайд 9: Ваш преподаватель" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-10.webp" data-caption="Слайд 10: Что вы получите по итогам" aria-label="Открыть слайд 10: Что вы получите по итогам"><img src="./alzhelisa-course-10.webp" alt="Слайд 10: Что вы получите по итогам" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-11.webp" data-caption="Слайд 11: Стоимость обучения" aria-label="Открыть слайд 11: Стоимость обучения"><img src="./alzhelisa-course-11.webp" alt="Слайд 11: Стоимость обучения" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-12.webp" data-caption="Слайд 12: Наши контакты" aria-label="Открыть слайд 12: Наши контакты"><img src="./alzhelisa-course-12.webp" alt="Слайд 12: Наши контакты" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+    <figure class="az-gallery-card"><a class="az-gallery-link" href="./alzhelisa-course-13.webp" data-caption="Слайд 13: Дипломы и сертификаты" aria-label="Открыть слайд 13: Дипломы и сертификаты"><img src="./alzhelisa-course-13.webp" alt="Слайд 13: Дипломы и сертификаты" width="1700" height="957" loading="lazy" decoding="async"></a></figure>
+   </div>
+   <div class="az-gallery-nav" aria-label="Прокрутка слайдов презентации" role="group" hidden>
+    <button type="button" data-gallery-prev data-unavailable aria-controls="az-training-strip" aria-label="Листать слайды влево">←</button>
+    <button type="button" data-gallery-next data-unavailable aria-controls="az-training-strip" aria-label="Листать слайды вправо">→</button>
+   </div>
+  </div>
+  <div class="az-training-download">
+   <a class="btn" href="./alzhelisa-course.pdf" download="Alzhelisa — презентация курса.pdf">Скачать презентацию (PDF)</a>
+  </div>
  </div>
 </section>
 
