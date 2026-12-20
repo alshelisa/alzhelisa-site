@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Управление — Alzhelisa</title>
 <link rel="stylesheet" href="./clients.css?v=6.23">
+<link rel="stylesheet" href="./finance.css?v=6.24">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -152,6 +153,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
+   <button id="financeTab" type="button" aria-controls="financePanel" aria-pressed="false">Финансы</button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
   </nav>
@@ -246,6 +248,35 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div id="clientContent"></div>
    <div id="clientEditor"></div>
   </section>
+  <section id="financePanel" class="hidden" aria-labelledby="financeHeading">
+   <div class="finance-subnav"><span aria-current="page">Поступления</span></div>
+   <h2 id="financeHeading" class="section-title finance-title">Поступления</h2>
+   <p class="finance-caption">Разовые сеансы, курсы и подарочные сертификаты</p>
+   <div class="finance-period" role="group" aria-label="Период поступлений">
+    <button type="button" class="ghost" data-finance-period="today" aria-pressed="false">Сегодня</button>
+    <button type="button" class="ghost" data-finance-period="week" aria-pressed="false">Неделя</button>
+    <button type="button" class="ghost" data-finance-period="month" aria-pressed="true">Месяц</button>
+    <button type="button" class="ghost" data-finance-period="custom" aria-pressed="false" aria-controls="financeDates">Свой период</button>
+    <span class="finance-range" id="financeRange" aria-live="polite"></span>
+   </div>
+   <div class="finance-dates" id="financeDates" hidden>
+    <label>С <input type="date" id="financeStart" aria-label="Начало периода"></label>
+    <label>По <input type="date" id="financeEnd" aria-label="Конец периода"></label>
+   </div>
+   <p id="financeUnavailable" class="finance-footnote" role="status"></p>
+   <div id="financeSummary" class="finance-summary" aria-label="Итоги за период"></div>
+   <section class="finance-ledger" aria-labelledby="financeLedgerTitle">
+    <div class="finance-ledger-heading"><h3 id="financeLedgerTitle">Что вошло в итог</h3><span id="financeCount"></span></div>
+    <div id="financeLedger"></div>
+   </section>
+   <details id="financeUnknown" class="finance-unknown" hidden>
+    <summary id="financeNoDateTitle">Без даты</summary>
+    <p>В старых записях нет даты выполнения или оплаты. Эти суммы не входят в итог выбранного периода.</p>
+    <div id="financeNoDateList"></div>
+   </details>
+   <p id="financeMissing" class="finance-footnote"></p>
+   <p class="finance-footnote">По дате выполнения разового сеанса или подтверждения оплаты курса / сертификата. Время студии.</p>
+  </section>
   <section id="aboutPanel" class="hidden"><h2 class="section-title">О студии</h2><form id="aboutForm" class="box editor-form">
    <label>Заголовок<input id="aboutTitle" required maxlength="100"></label><label>Описание<textarea id="aboutDescription" rows="5" maxlength="2500"></textarea></label>
    <label>Преимущества (каждое с новой строки)<textarea id="aboutBenefits" rows="5" maxlength="2000"></textarea></label>
@@ -266,7 +297,8 @@ import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
-import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.16';
+import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.24';
+import {financePanel} from './finance.js?v=6.24';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -282,18 +314,18 @@ function showSection(section) {
   if(section==='bookings')toggleRequests(false);
   if(section==='courses')courses.showList();
   if(section==='certificates')prepareCertificatePreview();
-  for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients']){
+  for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients','finance']){
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
-  clients.sections(section==='clients');
+  clients.sections(section==='clients');finance.show(section==='finance');
 }
-for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients'])$(key+'Tab').addEventListener('click',
+for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients','finance'])$(key+'Tab').addEventListener('click',
  ()=>clients.requestLeave(()=>{showSection(key);if(key==='clients')clients.all();}));
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
-const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();}});
+const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();finance.render();}});
 const clients=clientPanel({
  host:$('clientContent'),editor:$('clientEditor'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
  authorized:()=>auth.currentUser?.email==='admin@alzhelisa.ru',
@@ -313,6 +345,17 @@ const clients=clientPanel({
  dayOf:t=>t>0?Math.floor((t+(schedule?.utcOffsetMinutes??300)*60000)/86400000):null,
  minuteOf:t=>t>0?Math.floor((t+(schedule?.utcOffsetMinutes??300)*60000)%86400000/60000):null
 });
+const finance=financePanel({
+ host:$('financePanel'),
+ records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
+ states:()=>Object.values(queueSources),
+ today:()=>today(),offset:()=>schedule?.utcOffsetMinutes??300,
+ open:(kind,data)=>{
+  if(kind==='bookings')openCertificateBooking(data);
+  else if(kind==='certificates')openCertificate(data.id);
+  else{showSection('courses');courses.open(data.id);}
+ }
+});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -330,7 +373,7 @@ $('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth))
 onAuthStateChanged(auth, user => {
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
-  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();clients.reset();
+  stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();clients.reset();finance.reset();
   for(const key of Object.keys(queueSources))queueSources[key]='loading';
   queueBusy.clear();$('orphanMsg').textContent='';$('orphanBookings').open=false;$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
   if (user) {
@@ -479,12 +522,12 @@ function startAdminData(){
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
-    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();clients.render();
-  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
+    bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();clients.render();finance.render();
+  },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();finance.render();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
-    $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();
+    $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();finance.render();
   },err=>{scheduleReady=false;renderCalendars();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 let orphanBusy=false,orphanSeen=[];
@@ -1129,7 +1172,7 @@ function startExtra(){
   },e=>{cmsReady[key]=false;if(key==='contacts'){certContact=null;renderCerts();}$(key+'Msg').textContent='Не удалось загрузить: '+e.message;}));
  }
  $('certMsg').textContent='Загружаю заказы…';
- extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();clients.render();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();}));
+ extraStops.push(onSnapshot(collection(db,'certificates'),{includeMetadataChanges:true},snap=>{queueSources.certificates=snap.metadata.fromCache?'stale':'ready';certOrders=snap.docs.map(d=>({...d.data(),id:d.id}));certReady=true;$('certMsg').textContent='';renderCerts();renderBookings();manualRefresh?.();renderNewRequests();clients.render();finance.render();},e=>{queueSources.certificates='error';$('certMsg').textContent='Не удалось загрузить заказы: '+e.message;certReady=false;certOrders=[];renderCerts();renderBookings();renderNewRequests();finance.render();}));
 }
 for(const key of ['contacts','about']){
  $(key+'Form').oninput=()=>{cmsDirty[key]=true;if(key==='about')previewAbout()};
@@ -1159,7 +1202,7 @@ function linkButton(host,label,handler){
 function openCertificate(id){
  const cert=certOrders.find(c=>c.id===id);if(!cert)return;
  $('certFilter').value='all';$('certSearch').value=certificateNumber(cert);showSection('certificates');renderCerts();
- $('certList').firstElementChild?.scrollIntoView({block:'start'});
+ document.getElementById('certificate-'+id)?.scrollIntoView({block:'start'});
 }
 function openCertificateBooking(b){
  showSection('bookings');bookingDate=b.day;bookingMonth=monthOf(b.day);$('bookingFilter').value='all';$('bookingSearch').value='';
@@ -1348,7 +1391,7 @@ function renderCerts(){
  const rows=certOrders.filter(c=>(f==='all'||c.status===f)&&(!q||[c.from,c.phone,c.recipient,certificateNumber(c)].some(v=>String(v||'').toLowerCase().includes(q))||(q.replace(/\D/g,'')&&String(c.phone).replace(/\D/g,'').includes(q.replace(/\D/g,''))))).sort((a,b)=>(b.status==='new')-(a.status==='new')||(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
  if(!rows.length){host.textContent='Заказов нет.';return;}
  for(const c of rows){
-  const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');
+  const el=document.createElement('article');el.className='box booking-card'+(c.status==='new'?' booking-new':'');el.id='certificate-'+c.id;
   el.innerHTML=`<div class="booking-head"><h3>${esc(c.from)}</h3><span class="badge ${esc(c.status)}">${esc(STATUS[c.status]||c.status)}</span></div><p><a href="tel:${esc(String(c.phone).replace(/[^+\d]/g,''))}">${esc(c.phone)}</a></p><p><strong>${esc(Number(c.amount).toLocaleString('ru-RU'))} ₽</strong></p><p>Получатель: ${esc(c.recipient||'—')}</p><p class="cert-wish">Пожелание: ${esc(c.wish||'—')}</p><p class="msg">${c.createdAt?.toDate?esc(c.createdAt.toDate().toLocaleString('ru-RU')):''}</p><div class="actions"></div>`;
   const add=(status,label)=>{const btn=document.createElement('button');btn.type='button';btn.className=status==='delete'||status==='cancelled'?'danger':'ghost';btn.textContent=label;btn.disabled=certBusy.has(c.id);btn.onclick=async()=>{
    if(status==='cancelled'&&!confirm('Отменить заказ?'))return;

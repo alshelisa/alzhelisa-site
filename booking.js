@@ -263,7 +263,8 @@ export async function changeBooking(id,action,{onlyNew=false}={}) {
       if(!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
       if(cr&&action==='completed')tx.update(cr,{planned:c.planned-1,completed:c.completed+1});
       if(certRef&&action==='completed')tx.update(certRef,{sessionPlanned:cert.sessionPlanned-1});
-      tx.update(ref,{status:action});return;
+      // Only standalone visits start income; linked visits keep their existing transaction schema.
+      tx.update(ref,action==='completed'&&!cr&&!certRef?{status:action,completedAt:serverTimestamp()}:{status:action});return;
     }
     if(action!=='cancelled')throw Error('Неизвестное действие.');
     if(action==='cancelled'&&!['new','confirmed'].includes(b.status))throw Error('Запись уже закрыта.');
