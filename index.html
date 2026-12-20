@@ -164,13 +164,14 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
 .card{border:1px solid var(--line);border-radius:22px;padding:28px 26px 24px;background:linear-gradient(180deg,rgba(255,215,150,.07),rgba(40,20,8,.4));display:flex;flex-direction:column;gap:10px;transition:.3s;animation:rise .5s both}
 .card:hover{transform:translateY(-4px);border-color:var(--gold2);box-shadow:0 10px 40px rgba(0,0,0,.4),0 0 30px rgba(240,194,122,.12)}
 .card h3{font-size:26px;line-height:1.15;color:#fbe7c4}
+.card h3{overflow-wrap:anywhere}
+.card .meta{gap:8px 10px;flex-wrap:wrap}
 .card p{color:var(--muted);font-size:14.5px;flex:1;white-space:pre-line;overflow-wrap:anywhere}
 .meta{display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding-top:14px;border-top:1px solid rgba(232,181,104,.2)}
 .meta small{display:block;color:var(--muted);font-size:12.5px;letter-spacing:.04em}
 .price{font-family:var(--serif);font-size:28px;color:var(--gold)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 .note{text-align:center;color:#8f7d66;font-size:12.5px;margin-top:26px}
-.cimg{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:14px;margin-bottom:4px;background:#261409}
 </style>
 <section id="services">
  <div class="wrap">
@@ -588,8 +589,8 @@ $$('section[id]').forEach(function(s){io.observe(s)});
   var list=allServices().filter(s=>s.category===curTab);
   var message=serviceState==='loading'?'Загружаем услуги…':serviceState==='error'?'Не удалось загрузить услуги. Обновите страницу.':'Услуги скоро появятся';
   $('#grid').innerHTML=list.length?list.map(function(s,i){
-   var img='<img class="cimg" src="./service-cover-alzhelisa.webp" alt="" width="960" height="720" loading="lazy" decoding="async">';
-   return '<article class="card" style="animation-delay:'+i*60+'ms">'+img+'<h3>'+esc(s.name)+'</h3><p>'+esc(s.description)+'</p><div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">'+(courseType(s)?'Купить':'Записаться')+'</button></div></article>';
+   var description=String(s.description??'');
+   return '<article class="card" style="animation-delay:'+i*60+'ms"><h3>'+esc(s.name)+'</h3>'+(description.trim()?'<p>'+esc(description)+'</p>':'')+'<div class="meta"><div><span class="price">'+esc(money(s.price))+'</span><small>'+esc(s.duration)+' мин</small></div><button class="btn sm" data-svc="'+esc(s.id)+'">'+(courseType(s)?'Купить':'Записаться')+'</button></div></article>';
   }).join(''):'<p class="note" style="grid-column:1/-1" role="status">'+message+'</p>';
  }
  function setTab(t,scroll){curTab=t;render();if(scroll)go('services')}
