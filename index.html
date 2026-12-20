@@ -29,6 +29,16 @@ h1,h2,h3{font-family:var(--serif);font-weight:500}
 .orn i:last-child{transform:scaleX(-1)}
 .orn svg{width:34px;height:auto}
 section{padding:96px 0;position:relative}
+@media(max-width:670px){
+ body > section:not(#home){padding-block:28px}
+ body > section .orn{margin:10px 0 20px}
+ #services .tabs{margin-bottom:22px}
+ #services .note{margin-top:16px}
+ #certificates .cert{row-gap:22px}
+ #about .about{row-gap:20px}
+ #gallery .az-gallery-shell{margin-top:16px}
+ #contacts .social{margin-top:20px}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 
 .az-gallery-shell{position:relative;min-width:0;margin-top:34px}
