@@ -1,4 +1,4 @@
-import {financeRows,financeTotals} from './finance.js?v=6.24';
+import {financeRows,financeTotals} from './finance.js?v=6.28';
 
 const kinds={bookings:'Сеанс',courses:'Курс',certificates:'Сертификат'};
 const sources={bookings:'Разовые сеансы',courses:'Курсы',certificates:'Сертификаты'};

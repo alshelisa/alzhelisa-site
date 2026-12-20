@@ -33,6 +33,12 @@ export function financePeriod(mode,today,start='',end=''){
  if(mode!=='custom')return null;
  const a=inputDay(start),b=inputDay(end);return a!=null&&b!=null&&a<=b?[a,b]:null;
 }
+// A confirmed historical receipt for this existing visit only. Never infer a day
+// for other legacy bookings or create a second receipt for an existing booking.
+function confirmedLegacyDay(kind,d){
+ return kind==='bookings'&&d.id==='v0ITmjFqdpJy3fngO5SU'&&d.status==='completed'&&
+  d.day===20806&&d.startSlot===34&&d.duration===45&&d.price===2000?20806:null;
+}
 export function financeRows(records,offset){
  const rows=[], unpriced=[];
  for(const kind of buckets){
@@ -47,7 +53,7 @@ export function financeRows(records,offset){
    const raw=kind==='certificates'?d.amount:d.price;
    const cents=typeof raw==='number'&&raw>=0?Math.round(raw*100):NaN;
    const at=millis(kind==='bookings'?d.completedAt:d.paidAt);
-   const day=kind==='courses'&&isDay(d.paidDay)?d.paidDay:dayAt(at,offset);
+   const day=kind==='courses'&&isDay(d.paidDay)?d.paidDay:(dayAt(at,offset)??confirmedLegacyDay(kind,d));
    const item={kind,id:d.id,day,at,cents,record:d,client:String((kind==='certificates'?d.from:d.name)||'—'),title:kind==='certificates'?'Подарочный сертификат '+(d.serial||'AZ-'+d.id):String(d.serviceName||types[kind])};
    (Number.isSafeInteger(cents)?rows:unpriced).push(item);
   }
