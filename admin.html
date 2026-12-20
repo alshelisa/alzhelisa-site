@@ -55,7 +55,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .admin-primary{margin-bottom:0;padding:0 0 12px;border-bottom:1px solid var(--line)}
 .admin-subnav{margin-bottom:16px;padding:11px 0}
 #adminView .admin-subnav[hidden]{display:none}
-#allDates[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);background:rgba(201,139,60,.20);border-color:var(--gold);color:#fff1d4;font-weight:600}
+#bookingToday[aria-pressed="true"],#allDates[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);background:rgba(201,139,60,.20);border-color:var(--gold);color:#fff1d4;font-weight:600}
 #allDates:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .section-title{font-size:24px;margin:0;color:var(--gold);font-weight:500}
 @media(max-width:480px){.admin-nav button{flex:1;min-width:0}.section-title{font-size:22px}}
@@ -191,7 +191,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <div id="newRequestsList"></div>
    </div>
    <div id="bookingCalendarView">
-   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend" data-calendar-legend></div><button id="allDates" type="button" class="ghost" aria-pressed="true">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
+   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend" data-calendar-legend></div><div class="btns" role="group" aria-label="Период записей"><button id="bookingToday" type="button" class="ghost" aria-pressed="true">Сегодня</button><button id="allDates" type="button" class="ghost" aria-pressed="false">Все даты</button></div><p id="bookingDateLabel" class="msg"></p></div>
    <section id="dayAgenda" class="box day-agenda" aria-labelledby="dayAgendaHeading" hidden>
     <h3 id="dayAgendaHeading">Расписание дня</h3>
     <p class="msg" id="dayAgendaIntro"></p>
@@ -344,7 +344,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div class="daily-subhead"><h3 id="dailyListHeading">Записи на сегодня</h3><button class="daily-jump" id="dailyListJump" type="button">К расписанию ›</button></div>
    <div class="daily-list" tabindex="0" aria-labelledby="dailyListHeading" role="region"></div>
   </section>
-  <div class="daily-foot"><button class="ghost" id="dailyWork" type="button">К работе</button><button id="dailyFinish" type="button">Завершить работу</button></div>
+  <div class="daily-foot"><button class="ghost" id="dailyWork" type="button">К работе</button><button id="dailyFinish" type="button">Итоги дня</button></div>
  </section>
  <section class="daily-results" hidden>
   <div class="daily-grid">
@@ -463,7 +463,7 @@ const daily=dailySummary({
  jump:(kind,day)=>clients.requestLeave(()=>{
   showSection('bookings');
   if(kind==='new'){toggleRequests(true);return;}
-  bookingDate=day;bookingMonth=monthOf(day);$('bookingSearch').value='';$('bookingFilter').value='all';
+  setBookingDay(day);$('bookingSearch').value='';$('bookingFilter').value='all';
   renderBookings();renderCalendars();
  })
 });
@@ -634,14 +634,16 @@ $('addBtn').addEventListener('click', () => {
 function bookingMessage(text,err=false){$('bookingMsg').textContent=text;$('bookingMsg').className='msg'+(err?' err':'')}
 function startAdminData(){
   bookingReady=false;scheduleReady=false;scheduleDirty=false;bookings=[];schedule=null;busyActions.clear();
-  renderDayAgenda();bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
+  setBookingDay(today());bookingDateAwaitingSchedule=true;renderCalendars();bookingMessage('Загружаю записи…');$('scheduleMsg').textContent='Загружаю расписание…';$('saveSchedule').disabled=true;
   $('scheduleDays').replaceChildren();$('scheduleWarning').textContent='';
   stopBookings=onSnapshot(collection(db,'bookings'),{includeMetadataChanges:true},snap=>{
     queueSources.bookings=snap.metadata.fromCache?'stale':'ready';
     bookings=snap.docs.map(d=>({...d.data(),id:d.id}));bookingReady=true;bookingMessage('');courses.render();renderBookings();renderCerts();refreshScheduleWarning();renderCalendars();renderNewRequests();clients.render();finance.render();
   },err=>{queueSources.bookings='error';bookingReady=false;bookings=[];renderBookings();renderDayAgenda();renderCerts();renderNewRequests();clients.render();finance.render();bookingMessage('Не удалось загрузить записи: '+err.message,true);});
   stopSchedule=watchSchedule(value=>{
-    schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
+    schedule=value;scheduleReady=true;
+    if(bookingDateAwaitingSchedule)setBookingDay(today());
+    courses.render();renderBookings();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
     $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();finance.render();daily.render();
   },err=>{scheduleReady=false;renderCalendars();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
@@ -824,7 +826,11 @@ function renderNewRequests(){
 }
 
 /* ---------- расписание ---------- */
-let bookingDate=null, bookingMonth=null, scheduleMonth=null, editingDay=null, draft=null;
+let bookingDate=null, bookingMonth=null, bookingDateAwaitingSchedule=false, scheduleMonth=null, editingDay=null, draft=null;
+function setBookingDay(day){
+ bookingDateAwaitingSchedule=false;bookingDate=day;
+ if(day!==null)bookingMonth=monthOf(day);
+}
 let multiMode=false, selectedDates=new Set(), groupEdited=false, dayEdited=false;
 function today(){return localNow(schedule?.utcOffsetMinutes??300).day;}
 let agendaTargetTimer=0;
@@ -980,7 +986,8 @@ function calendar(id,month,selected,choose,shift,isSchedule){
 function renderCalendars(){
  if(scheduleSaving)$('scheduleDays').querySelectorAll('input,button').forEach(el=>el.disabled=true);
  bookingMonth ||= monthOf(today());scheduleMonth ||= monthOf(today());
- calendar('bookingCalendar',bookingMonth,bookingDate,d=>{bookingDate=d;renderCalendars();renderBookings();},m=>{bookingMonth=m;renderCalendars()},false);
+ calendar('bookingCalendar',bookingMonth,bookingDate,d=>{setBookingDay(d);renderCalendars();renderBookings();},m=>{bookingDateAwaitingSchedule=false;bookingMonth=m;renderCalendars()},false);
+ $('bookingToday').setAttribute('aria-pressed',String(bookingDate===today()));
  $('allDates').setAttribute('aria-pressed',String(bookingDate===null));
  $('bookingDateLabel').textContent=bookingDate===null?'Показаны все даты':'Записи на '+displayDate(bookingDate);
  renderDayAgenda();
@@ -1005,7 +1012,8 @@ function renderCalendars(){
  $('clearDates').disabled=!selectedDates.size||scheduleSaving;$('daysOff').disabled=!selectedDates.size||scheduleSaving;
  $('selectMonth').disabled=!scheduleReady||scheduleSaving;
 }
-$('allDates').onclick=()=>{bookingDate=null;renderCalendars();renderBookings();};
+$('bookingToday').onclick=()=>{setBookingDay(today());bookingDateAwaitingSchedule=!scheduleReady;renderCalendars();renderBookings();};
+$('allDates').onclick=()=>{setBookingDay(null);renderCalendars();renderBookings();};
 function groupCanDiscard(){
  return !groupEdited||confirm('Неприменённые настройки выбранных дат будут сброшены. Продолжить?');
 }
@@ -1245,7 +1253,7 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
    if(certificate){closeManual();$('certMsg').textContent='Сеанс назначен и добавлен в календарь ✓';void clients.afterAction('bookings',id,input.name,input.phone);return;}
    if(course){closeManual();void clients.afterAction('bookings',id,input.name,input.phone,clients.linkId('courses',course.id));return;}
    try{if(!offDay)await changeBooking(id,'confirmed');closeManual();bookingMessage(offDay?'Запись в нерабочий день добавлена и подтверждена ✓':'Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
-   bookingDate=preferred||offDay?input.day:null;if(bookingDate!==null)bookingMonth=monthOf(bookingDate);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
+   setBookingDay(preferred||offDay?input.day:null);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
    const match=knownClient&&clientPhone(input.phone)===knownClient.phone&&input.name.trim()===knownClient.name;
    void clients.afterAction('bookings',id,input.name,input.phone,match?knownClient.id:null);
   };
@@ -1262,7 +1270,7 @@ const contactFields={phone:'contactPhone',address:'contactAddress',map:'contactM
 function stopExtra(){
  closeManual();closeMove();extraStops.forEach(f=>f());extraStops=[];certOrders=[];certReady=false;certBusy.clear();certPdfJobs.clear();certPdfMessages.clear();certContact=null;certPreviewId=null;certPreviewCache=null;cmsReady={contacts:false,about:false};cmsDirty={contacts:false,about:false};
  $('certList').replaceChildren();$('certCount').classList.add('hidden');for(const key of ['contacts','about'])$(key+'Form').reset();
- draft=null;editingDay=null;bookingDate=null;bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
+ draft=null;editingDay=null;setBookingDay(null);bookingMonth=null;scheduleMonth=null;multiMode=false;selectedDates.clear();groupEdited=false;dayEdited=false;contactOriginalPhone="";contactPhoneEdited=false;
 }
 for(let i=0;i<4;i++)$('aboutFacts').insertAdjacentHTML('beforeend',`<div><label>Карточка ${i+1} — текст<input id="factTitle${i}" maxlength="80"></label><label>Подпись<input id="factCaption${i}" maxlength="100"></label></div>`);
 function readAbout(){return {title:$('aboutTitle').value.trim(),description:$('aboutDescription').value.trim(),benefits:$('aboutBenefits').value.split('\n').map(t=>t.trim()).filter(Boolean),facts:Array.from({length:4},(_,i)=>({title:$('factTitle'+i).value.trim(),caption:$('factCaption'+i).value.trim()}))};}
@@ -1323,7 +1331,7 @@ function openCertificate(id){
  document.getElementById('certificate-'+id)?.scrollIntoView({block:'start'});
 }
 function openCertificateBooking(b){
- showSection('bookings');bookingDate=b.day;bookingMonth=monthOf(b.day);$('bookingFilter').value='all';$('bookingSearch').value='';
+ showSection('bookings');setBookingDay(b.day);$('bookingFilter').value='all';$('bookingSearch').value='';
  renderBookings();renderCalendars();document.getElementById('booking-'+b.id)?.scrollIntoView({block:'center'});
 }
 function renderCertificateVisits(card,c){
