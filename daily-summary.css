@@ -1,0 +1,41 @@
+.admin-nav #dailySummaryToggle{border-color:var(--gold2);background:#372619;color:#f3c588}
+#dailySummary{box-sizing:border-box;width:min(698px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);overflow:auto;padding:28px 32px 25px;border:1px solid #906337;border-radius:23px;background:radial-gradient(ellipse at 85% 0,#45291a 0,transparent 52%),#24170e;color:#f5dfc3;box-shadow:0 20px 95px #030100bc}
+#dailySummary::backdrop{background:#100905aa;backdrop-filter:blur(2px)}
+#dailySummary [hidden]{display:none!important}
+#dailySummary :focus-visible{outline:2px solid #efb975;outline-offset:2px}
+#dailySummary #dailyTitle:focus{outline:none}
+#dailySummary .daily-close{position:absolute;top:17px;right:18px;padding:0;width:36px;height:36px;font-size:24px;line-height:1}
+.daily-brand{margin:0 50px 8px 0;letter-spacing:.14em;font-size:11px;text-transform:uppercase;font-weight:700;color:#efb975}
+#dailyTitle{margin:0;font:normal 40px/1.15 Georgia,serif;color:#ffe4bb}
+.daily-asof{margin:7px 0 18px;color:#d4b28d;font-size:13px}
+.daily-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#dailySummary .daily-card{border:1px solid #745231;background:#302015;text-align:left;border-radius:14px;padding:12px 15px;min-width:0}
+#dailySummary .daily-card[aria-selected="true"],#dailySummary .daily-income{border-color:#daa260;background:linear-gradient(135deg,#4c2f1d,#382319)}
+.daily-card b{font-size:15px}.daily-card strong{display:block;font:normal 35px/1.2 Georgia,serif;color:#ffd197;margin:3px 0 5px;overflow-wrap:anywhere}
+.daily-card small{display:block;color:#e1c3a1;font-size:12px;line-height:1.35}
+.daily-content{border-top:1px solid #694a2c;margin-top:16px;padding-top:10px}
+.daily-subhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px}
+.daily-subhead h3,.daily-breakdown h3{margin:0;font-size:15px}
+#dailySummary .daily-jump{padding:5px 0 5px 8px;background:none;border:0;color:#e9b478;font-size:12px;text-align:right}
+#dailySummary .daily-jump:disabled{opacity:.55;cursor:default}
+.daily-list{height:185px;height:clamp(95px,29dvh,185px);overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-color:#b58555 #281a12;border:1px solid #694a2c;border-radius:12px;background:#281a12;padding:0 8px}
+#dailySummary .daily-row{width:100%;display:grid;grid-template-columns:73px minmax(0,1fr) max-content 9px;gap:8px;align-items:center;text-align:left;border:0;border-radius:0;background:none;padding:7px 2px;min-height:48px;font-size:13px}
+#dailySummary .daily-row+.daily-row{border-top:1px solid #543924}
+#dailySummary .daily-row:hover,#dailySummary .daily-row:focus-visible{background:#402918;outline-offset:-2px}
+.daily-row-key,.daily-arrow{color:#eac092;font-size:12px}
+.daily-row-detail{display:grid;gap:3px;overflow-wrap:anywhere}.daily-row-detail small{color:#d0ac89;font-size:11px}
+.daily-status{display:inline-block;border-radius:14px;border:1px solid #3b513d;background:#253427;color:#d2e4c9;font-size:11px;padding:2px 6px}
+.daily-status.new{border-color:#815630;background:#422d17;color:#ffcd90}.daily-status.completed{border-color:#455d70;background:#22303a;color:#c6dcea}
+.daily-empty,.daily-note{margin:10px 4px;font-size:13px;color:#dcc09f}
+.daily-foot{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:15px}
+#dailySummary .daily-foot button{padding:9px 16px;font-size:13px}
+.daily-breakdown{margin-top:14px;border:1px solid #694a2c;border-radius:13px;padding:13px 15px 5px;background:#291b12}
+.daily-breakdown p{margin:0;display:flex;justify-content:space-between;gap:10px;padding:8px 0;font-size:14px}
+.daily-breakdown p+p{border-top:1px solid #593e29}
+.daily-breakdown strong{color:#ffdaaa;text-align:right}
+@media(max-width:520px){
+ #dailySummary{padding:20px 14px}.daily-grid{gap:8px}#dailyTitle{font-size:32px}
+ #dailySummary .daily-card{padding:10px}.daily-card b{font-size:13px}.daily-card strong{font-size:26px}.daily-card small{font-size:11px}
+ #dailySummary .daily-row{grid-template-columns:58px minmax(0,1fr) auto 7px;gap:4px;font-size:12px}.daily-row-key,.daily-status{font-size:10px}
+ #dailySummary .daily-foot button{padding:8px 12px}
+}

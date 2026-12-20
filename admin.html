@@ -7,6 +7,7 @@
 <title>Управление — Alzhelisa</title>
 <link rel="stylesheet" href="./clients.css?v=6.23">
 <link rel="stylesheet" href="./finance.css?v=6.24">
+<link rel="stylesheet" href="./daily-summary.css?v=6.25">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -147,6 +148,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="outBtn" class="ghost" type="button">Выйти</button>
   </div>
   <nav class="admin-nav" aria-label="Разделы панели администратора">
+   <button id="dailySummaryToggle" type="button" aria-haspopup="dialog" aria-controls="dailySummary">Сводки дня</button>
    <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="true">Записи <span id="newCount" class="badge new hidden">0</span></button>
    <button id="scheduleTab" type="button" aria-controls="schedulePanel" aria-pressed="false">Расписание</button>
    <button id="clientsTab" type="button" aria-controls="clientsPanel" aria-pressed="false">Клиенты</button>
@@ -287,6 +289,38 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 </div>
 
+<dialog id="dailySummary" aria-labelledby="dailyTitle">
+ <button type="button" class="daily-close ghost" aria-label="Закрыть сводку">×</button>
+ <p class="daily-brand">Alzhelisa · <span class="daily-date"></span></p>
+ <h2 id="dailyTitle" tabindex="-1">Добрый день!</h2>
+ <p class="daily-asof"></p>
+ <section class="daily-welcome">
+  <div class="daily-grid" role="tablist" aria-label="Списки сводки">
+   <button id="dailyTodayTab" type="button" class="daily-card" role="tab" data-summary-tab="today" aria-controls="dailyListPanel" aria-selected="true"><b>Записи на сегодня</b><strong id="dailyTodayNum">—</strong><small id="dailyTodayNote"></small></button>
+   <button id="dailyNewTab" type="button" class="daily-card" role="tab" data-summary-tab="new" aria-controls="dailyListPanel" aria-selected="false" tabindex="-1"><b>Новые заявки</b><strong id="dailyNewNum">—</strong><small id="dailyNewNote"></small></button>
+  </div>
+  <section id="dailyListPanel" class="daily-content" role="tabpanel" aria-labelledby="dailyTodayTab">
+   <div class="daily-subhead"><h3 id="dailyListHeading">Записи на сегодня</h3><button class="daily-jump" id="dailyListJump" type="button">К расписанию ›</button></div>
+   <div class="daily-list" tabindex="0" aria-labelledby="dailyListHeading" role="region"></div>
+  </section>
+  <div class="daily-foot"><button class="ghost" id="dailyWork" type="button">К работе</button><button id="dailyFinish" type="button">Завершить работу</button></div>
+ </section>
+ <section class="daily-results" hidden>
+  <div class="daily-grid">
+   <div class="daily-card"><b>Выполнено сеансов</b><strong id="dailyDone">—</strong><small id="dailyDoneNote"></small></div>
+   <div class="daily-card daily-income"><b>Поступило за день</b><strong id="dailyMoney">—</strong><small id="dailyMoneyNote"></small></div>
+  </div>
+  <section id="dailyMoneyBreakdown" class="daily-breakdown">
+   <h3>Из чего сложилась сумма</h3>
+   <p><span>Разовые сеансы</span><strong data-daily-money="bookings"></strong></p>
+   <p><span>Курсы</span><strong data-daily-money="courses"></strong></p>
+   <p><span>Сертификаты</span><strong data-daily-money="certificates"></strong></p>
+  </section>
+  <p id="dailyFinanceNote" class="daily-note"></p>
+  <div class="daily-foot"><button class="ghost" id="dailyBack" type="button">‹ Назад к сводке</button><button id="dailyDoneButton" type="button">Готово</button></div>
+ </section>
+</dialog>
+
 <script type="module">
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.23';
@@ -299,6 +333,7 @@ import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp
 
 import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.24';
 import {financePanel} from './finance.js?v=6.24';
+import {dailySummary} from './daily-summary.js?v=6.25';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -356,6 +391,24 @@ const finance=financePanel({
   else{showSection('courses');courses.open(data.id);}
  }
 });
+const daily=dailySummary({
+ host:$('dailySummary'), trigger:$('dailySummaryToggle'),
+ records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
+ states:()=>queueSources, requests:renderedRequests, slot:slotText, date:displayDate,
+ now:()=>localNow(schedule?.utcOffsetMinutes??300),offset:()=>schedule?.utcOffsetMinutes??300,
+ parentDeleting:b=>(b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&(c.deletePhase||c.deletedAt!=null))),
+ open:(kind,d)=>clients.requestLeave(()=>{
+  if(kind==='bookings')openCertificateBooking(d);
+  else if(kind==='certificates')openCertificate(d.id);
+  else{showSection('courses');courses.open(d.id);}
+ }),
+ jump:(kind,day)=>clients.requestLeave(()=>{
+  showSection('bookings');
+  if(kind==='new'){toggleRequests(true);return;}
+  bookingDate=day;bookingMonth=monthOf(day);$('bookingSearch').value='';$('bookingFilter').value='all';
+  renderBookings();renderCalendars();
+ })
+});
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -371,6 +424,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
+  if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
   stopBookings?.();stopSchedule?.();stopBookings=null;stopSchedule=null;stopExtra();courses.clear();clients.reset();finance.reset();
@@ -379,7 +433,7 @@ onAuthStateChanged(auth, user => {
   if (user) {
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    startAdminData();startExtra();courses.start();clients.start();
+    daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
@@ -527,7 +581,7 @@ function startAdminData(){
   stopSchedule=watchSchedule(value=>{
     schedule=value;scheduleReady=true;courses.render();renderBookings();manualRefresh?.();
     if(!scheduleDirty&&!scheduleSaving){renderSchedule(value||defaultSchedule());$('scheduleMsg').textContent=value?'':'Проверьте расписание и сохраните его впервые, чтобы открыть онлайн-запись.';}
-    $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();finance.render();
+    $('saveSchedule').disabled=false;refreshScheduleWarning();renderCalendars();finance.render();daily.render();
   },err=>{scheduleReady=false;renderCalendars();manualRefresh?.();$('saveSchedule').disabled=true;$('scheduleMsg').textContent='Расписание недоступно: '+err.message;});
 }
 let orphanBusy=false,orphanSeen=[];
@@ -654,6 +708,7 @@ async function acceptNewCertificate(id){
  });
 }
 function renderNewRequests(){
+ daily.render();
  const rows=renderedRequests(), states=Object.values(queueSources), fresh=states.every(s=>s==='ready');
  $('newRequestsCount').textContent=rows.length?' ('+rows.length+(fresh?'':'+')+')':'';
  if(!queueOpen)return;
