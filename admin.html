@@ -340,7 +340,7 @@ import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
 import { db, auth } from './fb.js';
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp, onSnapshot, query, orderBy, runTransaction, getDocFromServer, Timestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 
 import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.24';
 import {financePanel} from './finance.js?v=6.24';
@@ -461,7 +461,7 @@ onAuthStateChanged(auth, user => {
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
-    services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
+    legacyReceiptNote='';services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
   }
 });
@@ -595,6 +595,51 @@ $('addBtn').addEventListener('click', () => {
 });
 
 /* ---------- записи ---------- */
+// One confirmed historical correction. Store a stable date marker, not a claimed time of service.
+const legacyReceiptId='v0ITmjFqdpJy3fngO5SU';
+const legacyReceiptDay=20806; // 19.12.2026, studio calendar.
+const legacyReceiptMs=Date.UTC(2026,11,19,11);
+let legacyReceiptNote='';
+function isLegacyReceipt(b){
+ return b.id===legacyReceiptId&&b.status==='completed'&&b.day===legacyReceiptDay&&
+  b.startSlot===34&&b.duration===45&&b.price===2000&&!b.courseId&&!b.certificateId&&
+  b.deletedAt==null&&!b.deletePhase;
+}
+async function backfillLegacyReceipt(){
+ if(queueSources.bookings!=='ready'||busyActions.has(legacyReceiptId)||!auth.currentUser)return;
+ busyActions.add(legacyReceiptId);legacyReceiptNote='Сохраняю дату поступления…';renderBookings();
+ try{
+  const ref=doc(db,'bookings',legacyReceiptId);
+  const receipt=await runTransaction(db,async tx=>{
+   const snap=await tx.get(ref);
+   if(!snap.exists()||!isLegacyReceipt({...snap.data(),id:snap.id}))return 'Запись изменилась. Дата не добавлена.';
+   const saved=snap.data().completedAt;
+   if(saved!=null){
+    return localNow(schedule?.utcOffsetMinutes??300,saved.toMillis?.()??NaN).day===legacyReceiptDay?
+     'Уже учтено в поступлениях за 19.12.2026.':
+     'У записи уже есть другая дата поступления. Она не изменена.';
+   }
+   tx.update(ref,{completedAt:Timestamp.fromMillis(legacyReceiptMs)});
+   return 'Учтено в поступлениях за 19.12.2026.';
+  });
+  if(auth.currentUser)legacyReceiptNote=receipt;
+ }catch(e){if(auth.currentUser)legacyReceiptNote='Не удалось сохранить дату. Проверьте связь и повторите.';}
+ finally{busyActions.delete(legacyReceiptId);if(auth.currentUser)renderBookings();}
+}
+function addLegacyReceiptAction(actions,b){
+ if(!isLegacyReceipt(b))return;
+ if(b.completedAt==null){
+  const button=document.createElement('button');button.type='button';button.id='legacyReceiptAction';button.className='ghost';
+  button.textContent='Учесть 19 декабря';button.disabled=queueSources.bookings!=='ready'||busyActions.has(b.id);
+  button.onclick=backfillLegacyReceipt;actions.append(button);
+ }
+ const dateSet=b.completedAt?.toMillis?.();
+ const message=legacyReceiptNote||(Number.isFinite(dateSet)&&localNow(schedule?.utcOffsetMinutes??300,dateSet).day===legacyReceiptDay?'Учтено в поступлениях за 19.12.2026.':'');
+ if(message){
+  const note=document.createElement('p');note.className='msg';note.setAttribute('role','status');note.textContent=message;
+  actions.after(note);
+ }
+}
 function bookingMessage(text,err=false){$('bookingMsg').textContent=text;$('bookingMsg').className='msg'+(err?' err':'')}
 function startAdminData(){
   bookingReady=false;scheduleReady=false;scheduleDirty=false;bookings=[];schedule=null;busyActions.clear();
@@ -698,6 +743,7 @@ function renderBookings(){
        }catch(e){bookingMessage(e.certificateWarning?warningText(e.certificateWarning)+' Проверьте остаток и повторите.':e.message,true);}finally{busyActions.delete(b.id);renderBookings();}};actions.append(restore);
     }
     if(['new','confirmed'].includes(b.status)){const move=document.createElement('button');move.type='button';move.className='ghost';move.textContent='Перенести';move.onclick=()=>openMove(b);actions.append(move);}
+    addLegacyReceiptAction(actions,b);
     add('delete','Удалить','danger');$('bookingList').append(el);
   });
 }
