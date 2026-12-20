@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Управление — Alzhelisa</title>
-<link rel="stylesheet" href="./clients.css?v=6.30">
+<link rel="stylesheet" href="./clients.css?v=6.31">
 <link rel="stylesheet" href="./finance.css?v=6.24">
 <link rel="stylesheet" href="./daily-summary.css?v=6.30">
 <link rel="stylesheet" href="./certificate-denominations.css?v=6.29">
@@ -258,7 +258,14 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
   <section id="clientsPanel" class="hidden" aria-label="Клиенты">
    <div id="clientTools">
     <div class="top"><h2 class="section-title">Клиенты</h2><button id="clientAdd" type="button">+ Добавить клиента</button></div>
-    <label>Поиск по ФИО или телефону<input id="clientSearch" type="search" placeholder="Например, Иванова или +7 900…"></label>
+    <div class="client-list-controls">
+     <label>Поиск по ФИО или телефону<input id="clientSearch" type="search" placeholder="Например, Иванова или +7 900…"></label>
+     <label>Сортировка<select id="clientSort">
+      <option value="name">По алфавиту (А–Я)</option>
+      <option value="high">Сначала больше поступлений</option>
+      <option value="low">Сначала меньше поступлений</option>
+     </select></label>
+    </div>
    </div>
    <div id="clientContent"></div>
    <div id="clientEditor"></div>
@@ -357,7 +364,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 
 <script type="module">
 import {coursePanel} from './course-ui.js?v=6.22';
-import {clientPanel,clientPhone} from './clients.js?v=6.30';
+import {clientPanel,clientPhone} from './clients.js?v=6.31';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -412,7 +419,7 @@ let queueOpen=false;
 const parentDeleting=b=>(b.courseId&&courses.isDeleting(b.courseId))||(b.certificateId&&certOrders.some(c=>c.id===b.certificateId&&(c.deletePhase||c.deletedAt!=null)));
 const courses=coursePanel({today:()=>today(),bookings:()=>bookings,services:()=>services.filter(s=>s.id),schedule:c=>openManual(c),move:openMove,remove:(id,onlyNew=false)=>deleteBookingGroup('courses',id,{onlyNew,approve:message=>confirm(message)}),client:(h,k,d)=>clients.addControl(h,k,d),onAccepted:c=>clients.afterAction("courses",c.id,c.name,c.phone),onChange:state=>{queueSources.courses=state;renderBookings();renderNewRequests();clients.render();finance.render();}});
 const clients=clientPanel({
- host:$('clientContent'),editor:$('clientEditor'),tools:$('clientTools'),search:$('clientSearch'),add:$('clientAdd'),
+ host:$('clientContent'),editor:$('clientEditor'),tools:$('clientTools'),search:$('clientSearch'),sort:$('clientSort'),add:$('clientAdd'),
  authorized:()=>auth.currentUser?.email==='admin@alzhelisa.ru',
  show:()=>showSection('clients'),
  records:()=>({bookings,courses:courses.records(),certificates:certOrders}),

@@ -51,19 +51,41 @@ export function birthdaysOnDay(profiles,day){
  }).sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id)).map(({id,name})=>({id,name}));
 }
 
-export function clientStatistics(records,id,linkId,offset,parentDeleting){
- const linked={};
- for(const kind of ['bookings','courses','certificates']){
-  linked[kind]=(records[kind]||[]).filter(d=>d?.id&&linkId(kind,d.id)===id&&d.deletedAt==null&&!d.deletePhase&&
-   (kind!=='bookings'||!parentDeleting(d)));
+const emptyStats=()=>({visits:0,cents:0,missing:0});
+export function clientStatisticsIndex(records,linkId,offset,parentDeleting,onlyId=null){
+ const linked={}, stats=new Map(), visited=new Set();
+ function entry(id){
+  if(!stats.has(id))stats.set(id,emptyStats());
+  return stats.get(id);
  }
- const visits=new Set(linked.bookings.filter(b=>b.status==='completed').map(b=>b.id)).size;
+ for(const kind of ['bookings','courses','certificates']){
+  linked[kind]=(records[kind]||[]).filter(d=>{
+   if(!d?.id||d.deletedAt!=null||d.deletePhase)return false;
+   const id=linkId(kind,d.id);
+   if(!id||(onlyId!==null&&id!==onlyId)||(kind==='bookings'&&parentDeleting(d)))return false;
+   if(kind==='bookings'&&d.status==='completed'&&!visited.has(d.id)){
+    visited.add(d.id);entry(id).visits++;
+   }
+   return true;
+  });
+ }
  const {rows,unpriced}=financeRows(linked,offset);
- return {visits,cents:rows.reduce((sum,r)=>sum+r.cents,0),missing:unpriced.length};
+ for(const r of rows)entry(linkId(r.kind,r.id)).cents+=r.cents;
+ for(const r of unpriced)entry(linkId(r.kind,r.id)).missing++;
+ return stats;
+}
+export function clientStatistics(records,id,linkId,offset,parentDeleting){
+ return clientStatisticsIndex(records,linkId,offset,parentDeleting,id).get(id)||emptyStats();
+}
+export function sortClientCatalog(entries,sort,stats){
+ const adjustment=sort==='high'?-1:sort==='low'?1:0;
+ const cents=p=>stats?.get(p.id)?.cents??0;
+ return [...entries].sort((a,b)=>(adjustment&&stats?adjustment*(cents(a)-cents(b)):0)||
+  a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id));
 }
 
 export function clientPanel(env){
- const host=env.host,listTools=env.tools,search=env.search;
+ const host=env.host,listTools=env.tools,search=env.search,sort=env.sort;
  const clientCol=collection(db,'clients'),linkCol=collection(db,'clientLinks');
  let profiles=new Map(),links=new Map(),stops=[],detailStop=null,detailData=null;
  let current=null,tab='overview',stateFilter='completed',kindFilter='all',generation=0,active=false;
@@ -170,7 +192,7 @@ export function clientPanel(env){
   generation++;stops.forEach(f=>f());stops=[];detailStop?.();detailStop=null;
   if(leavePrompt){leavePrompt.close();leavePrompt=null;}
   if(dialog)dismiss(null);env.editor.replaceChildren();
-  profiles.clear();links.clear();search.value='';serverProfiles=serverLinks=false;
+  profiles.clear();links.clear();search.value='';if(sort)sort.value='name';serverProfiles=serverLinks=false;
   current=null;tab='overview';stateFilter='completed';kindFilter='all';detailData=null;active=false;loadError='';pendingDb=false;
   host.replaceChildren();
  }
@@ -551,13 +573,19 @@ export function clientPanel(env){
   if(!p){
    if(current){current=null;tab='overview';setDetail();}
    listTools.hidden=false;
-   const term=search.value.trim(),filtered=[...profiles.values()].filter(p=>matches(p,term)).sort((l,r)=>l.name.localeCompare(r.name,'ru'));
+   const term=search.value.trim(),ready=!env.sourcesPending();
+   const stats=ready?clientStatisticsIndex(env.records(),linkId,env.offset(),env.parentDeleting):null;
+   const filtered=sortClientCatalog([...profiles.values()].filter(p=>matches(p,term)),sort?.value||'name',stats);
    host.append(el('p',filtered.length?'Найдено: '+filtered.length:term?'Подходящих клиентов нет.':'Карточек пока нет.','client-sub'));
+   if(filtered.length&&!ready)host.append(el('p','Суммы и сортировка по поступлениям появятся, когда загрузятся финансовые данные.','client-sub'));
    const list=el('div',null,'client-list');
    for(const entry of filtered){
     const button=btn(null,()=>view(entry.id));
-    const other=el('span');other.append(el('strong',entry.name),el('small',phoneLabel(entry.phone)));
-    button.append(el('span',entry.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'client-avatar'),other,el('span','›'));
+    const other=el('span',null,'client-list-identity');other.append(el('strong',entry.name),el('small',phoneLabel(entry.phone)));
+    const revenue=el('span',null,'client-list-revenue');
+    revenue.append(el('strong',stats?money((stats.get(entry.id)?.cents??0)/100):'—'),el('small','Поступления'));
+    const arrow=el('span','›','client-list-arrow');arrow.setAttribute('aria-hidden','true');
+    button.append(el('span',entry.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'client-avatar'),other,revenue,arrow);
     list.append(button);
    }
    host.append(list);return;
@@ -586,6 +614,7 @@ export function clientPanel(env){
   }
  }
  search.addEventListener('input',render);
+ sort?.addEventListener('change',render);
  env.add.onclick=()=>profileEditor({showSaved:true});
  return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave,
   birthdays:day=>authenticated()&&serverProfiles?birthdaysOnDay(profiles.values(),day):[]

@@ -26,3 +26,10 @@
 .client-stat-metric span{font-size:13px}
 .client-statistics>.client-sub{margin:9px 0 0}
 @media(max-width:440px){.client-stat-metric+.client-stat-metric{padding-left:9px}.client-stat-metric:first-child{padding-right:6px}}
+
+.client-list-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,auto);gap:10px}
+.client-list .client-list-identity{min-width:0;flex:1;overflow-wrap:anywhere}
+.client-list .client-list-revenue{flex:none;text-align:right;max-width:42%;overflow-wrap:anywhere;color:var(--gold);font-variant-numeric:tabular-nums}
+.client-list .client-list-revenue small{font-size:11px}
+.client-list button .client-list-arrow:last-child{margin-left:2px;flex:none}
+@media(max-width:540px){.client-list-controls{grid-template-columns:minmax(0,1fr)}.client-list button{gap:8px}.client-list .client-list-revenue strong{font-size:14px}}
