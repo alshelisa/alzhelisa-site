@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="./clients.css?v=6.23">
 <link rel="stylesheet" href="./finance.css?v=6.24">
 <link rel="stylesheet" href="./daily-summary.css?v=6.26">
+<link rel="stylesheet" href="./certificate-denominations.css?v=6.29">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -167,6 +168,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
   </nav>
   <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
    <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
+   <button id="denominationsTab" type="button" aria-controls="denominationsPanel" aria-pressed="false">Сертификаты</button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
   </nav>
@@ -290,6 +292,23 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <p id="financeMissing" class="finance-footnote"></p>
    <p class="finance-footnote">По дате выполнения разового сеанса или подтверждения оплаты курса / сертификата. Время студии.</p>
   </section>
+  <section id="denominationsPanel" class="hidden" aria-labelledby="denominationsHeading">
+   <h2 id="denominationsHeading" class="section-title">Номиналы на сайте</h2>
+   <div class="box denomination-editor">
+    <p class="msg">Покупатель увидит только сохранённые суммы. Ранее оформленные сертификаты не изменятся.</p>
+    <ul id="denominationList" class="denomination-list" aria-label="Номиналы"></ul>
+    <label for="denominationValue">Новый номинал</label>
+    <div class="denomination-entry">
+     <input type="text" id="denominationValue" inputmode="numeric" maxlength="6" placeholder="Сумма, ₽" disabled>
+     <button id="denominationAdd" type="button" class="ghost" disabled>+ Добавить</button>
+    </div>
+    <div class="actions">
+     <button id="denominationSave" type="button" disabled>Сохранить</button>
+     <button id="denominationReset" type="button" class="ghost" hidden>Сбросить правки</button>
+    </div>
+    <p id="denominationMessage" class="msg" role="status"></p>
+   </div>
+  </section>
   <section id="aboutPanel" class="hidden"><h2 class="section-title">О студии</h2><form id="aboutForm" class="box editor-form">
    <label>Заголовок<input id="aboutTitle" required maxlength="100"></label><label>Описание<textarea id="aboutDescription" rows="5" maxlength="2500"></textarea></label>
    <label>Преимущества (каждое с новой строки)<textarea id="aboutBenefits" rows="5" maxlength="2000"></textarea></label>
@@ -345,6 +364,7 @@ import { collection, doc, getDocs, setDoc, deleteDoc, updateDoc, serverTimestamp
 import { STATUS, WEEKDAYS_FULL, defaultSchedule, compileSchedule, timeText, timeNumber, localNow, displayDate, slotText, fitsSchedule, changeBooking, watchSchedule, moveBooking, applyScheduleDates, daySchedule, parseDay, dateText, weekday, watchBusy, availableSlots, manualBookingSlots, isNonWorkingDay, blockCount, STEP, createBooking, certificateBalance, certificateCanBook, deleteBookingGroup, removeBooking } from './booking.js?v=6.24';
 import {financePanel} from './finance.js?v=6.28';
 import {dailySummary} from './daily-summary.js?v=6.28';
+import {denominationEditor} from './certificate-denominations.js?v=6.29';
 
 import {DEFAULT_ABOUT, DEFAULT_CONTACTS, safeLink} from './content.js';
 import {attachPhoneMask, formatPhone, validPhone, PHONE_PREFIX} from './phone.js';
@@ -356,7 +376,7 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','finance'],editor:['services','about','contacts']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','finance'],editor:['services','denominations','about','contacts']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services'};
 let activeAdminGroup='studio';
@@ -434,6 +454,7 @@ const daily=dailySummary({
   renderBookings();renderCalendars();
  })
 });
+const certificateDenominations=denominationEditor(db,$('denominationsPanel'));
 /* ---------- вход ---------- */
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
@@ -449,6 +470,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
+  certificateDenominations.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -459,6 +481,7 @@ onAuthStateChanged(auth, user => {
     lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
+    certificateDenominations.start();
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();

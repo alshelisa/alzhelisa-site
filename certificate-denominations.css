@@ -1,0 +1,12 @@
+.denomination-editor{max-width:625px}
+.denomination-editor .denomination-list{list-style:none;border:1px solid var(--line);border-radius:14px;padding:0 14px;margin:14px 0;background:rgba(0,0,0,.10)}
+.denomination-list:empty{display:none}
+.denomination-list li{min-height:47px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.denomination-list li+li{border-top:1px solid var(--line)}
+.denomination-list li button{font-size:13px;padding:6px 11px;color:#efb5a3}
+.denomination-entry{display:flex;align-items:center;gap:8px;margin-top:6px}
+.denomination-entry input{width:min(280px,100%);min-width:0}
+.denomination-editor button:disabled{opacity:.53;cursor:not-allowed}
+.denomination-editor .actions{margin:15px 0 8px}
+#denominationMessage{min-height:1.5em}
+@media(max-width:420px){.denomination-entry button{padding:8px 9px;font-size:13px;white-space:nowrap}}

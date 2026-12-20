@@ -197,24 +197,20 @@ input.bad,select.bad{border-color:#e07a5f}
      </linearGradient></defs>
      <path d="M 3.8,37 C 3.8,49 4.4,59 4.4,78 V 907 C 4.4,929 3.8,937 3.8,948" stroke="url(#gift-frame-left)" stroke-width="3.7" stroke-linecap="round" fill="none"/>
     </svg>
-    <div class="g-values"><div class="g-a gold" id="pv-amount">5 000 ₽</div><div class="g-recipient" id="pv-who">Для самой дорогой</div><div class="g-w" id="pv-wish" hidden></div></div>
+    <div class="g-values"><div class="g-a gold" id="pv-amount">—</div><div class="g-recipient" id="pv-who">Для самой дорогой</div><div class="g-w" id="pv-wish" hidden></div></div>
    </div>
    <form class="form" id="certForm" novalidate>
     <div>
      <div style="font-size:13px;color:var(--muted);letter-spacing:.05em;margin-bottom:8px">Номинал</div>
-     <div class="amounts" id="amounts">
-      <button type="button" data-v="3000" aria-pressed="false">3 000 ₽</button>
-      <button type="button" data-v="5000" class="on" aria-pressed="true">5 000 ₽</button>
-      <button type="button" data-v="8000" aria-pressed="false">8 000 ₽</button>
-      <button type="button" data-v="10000" aria-pressed="false">10 000 ₽</button>
-     </div>
+     <div class="amounts" id="amounts" role="group" aria-label="Номинал сертификата"></div>
+     <p id="c-amount-note" class="sec-sub" role="status" style="margin:6px 0 0;text-align:left;font-size:13px">Загружаем номиналы…</p>
     </div>
-    <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">5 000 ₽</output></p>
+    <p class="order-price"><span id="c-price-label">К оплате</span><output id="c-price" aria-labelledby="c-price-label">—</output></p>
     <label>Для кого<input id="c-who" maxlength="100" placeholder="Имя получательницы" autocomplete="off"></label>
     <label>Пожелание<textarea id="c-wish" maxlength="240" rows="2" aria-describedby="c-wish-count" placeholder="С днём рождения! Отдыхай и наслаждайся"></textarea><span class="wish-count" id="c-wish-count">0 из 120</span></label>
     <label>Ваше имя<input id="c-from" maxlength="100" placeholder="Как вас зовут" autocomplete="name" required aria-describedby="c-from-error"><span class="err" id="c-from-error">Укажите имя (не менее двух символов)</span></label>
     <label>Телефон для связи<input id="c-phone" maxlength="16" type="tel" inputmode="numeric" value="+7" placeholder="+7-___-___-__-__" autocomplete="tel" required aria-describedby="c-phone-error"><span class="err" id="c-phone-error">Введите полный номер телефона: +7-XXX-XXX-XX-XX</span></label>
-    <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" style="justify-self:start">Заказать сертификат</button>
+    <p id="cert-message" role="status" style="color:#f0c27a;font-size:13px" hidden></p><button id="cert-submit" class="btn" type="submit" disabled style="justify-self:start">Заказать сертификат</button>
    </form>
   </div>
  </div>
@@ -397,6 +393,7 @@ input.bad,select.bad{border-color:#e07a5f}
 
 <script type="module">
 import {buyCourse} from './courses.js';
+import {watchDenominations} from './certificate-denominations.js?v=6.29';
 import {courseType} from './course-model.js';
 import { db } from './fb.js';
 import { collection, doc, onSnapshot, addDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -624,12 +621,46 @@ $$('[data-copy]').forEach(function(b){b.addEventListener('click',function(){copy
  setInterval(()=>{if(ov.classList.contains('open')&&!$('#bookForm').classList.contains('hide')&&!submitting)renderTimes();},30000);
 
 /* сертификат */
-var amt=5000;
+let amt=null,availableDenominations=[],denominationsReady=false,denominationsLoaded=false,certSending=false;
+const sumGroup=$('#amounts'),sumNote=$('#c-amount-note'),certButton=$('#cert-submit');
 function money(n){return String(n).replace(/\B(?=(\d{3})+$)/g,' ')+' ₽'}
-$$('#amounts button').forEach(function(b){b.addEventListener('click',function(){
- $$('#amounts button').forEach(function(x){var on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-pressed',String(on))});
- amt=+b.dataset.v;$('#pv-amount').textContent=money(amt);$('#c-price').value=money(amt);
-})});
+function renderAmountChoice(){
+ for(const button of sumGroup.querySelectorAll('button')){
+  const on=Number(button.dataset.v)===amt;
+  button.classList.toggle('on',on);button.setAttribute('aria-pressed',String(on));
+  button.disabled=certSending||!denominationsReady;
+ }
+ const text=amt==null?'—':money(amt);
+ $('#pv-amount').textContent=text;$('#c-price').value=text;
+ certButton.disabled=certSending||!denominationsReady||!availableDenominations.includes(amt);
+}
+function drawDenominations(){
+ const current=document.activeElement, focused=sumGroup.contains(current)?current.dataset.v:null;
+ const buttons=availableDenominations.map(amount=>{
+  const button=document.createElement('button');button.type='button';button.dataset.v=String(amount);button.textContent=money(amount);
+  button.onclick=()=>{
+   if(certSending||!denominationsReady||!availableDenominations.includes(amount))return;
+   amt=amount;sumNote.textContent='';sumNote.hidden=true;renderAmountChoice();
+  };
+  return button;
+ });
+ sumGroup.replaceChildren(...buttons);renderAmountChoice();
+ if(focused)(buttons.find(b=>b.dataset.v===focused)||buttons[0])?.focus({preventScroll:true});
+}
+watchDenominations(db,(status,next)=>{
+ denominationsReady=status==='ready';
+ if(!denominationsReady){
+  sumNote.textContent=status==='offline'?'Не удалось проверить номиналы. Дождитесь подключения.':'Номиналы сейчас недоступны. Попробуйте обновить страницу.';
+  sumNote.hidden=false;renderAmountChoice();return;
+ }
+ const changed=next.join(',')!==availableDenominations.join(',');
+ availableDenominations=next;
+ if(!denominationsLoaded){amt=next.includes(5000)?5000:next[0];denominationsLoaded=true;}
+ else if(!next.includes(amt))amt=null;
+ sumNote.textContent=amt==null?'Номиналы изменились. Выберите доступную сумму.':'';
+ sumNote.hidden=amt!=null;
+ if(changed)drawDenominations();else renderAmountChoice();
+});
 const wishLimit=120,wishField=$('#c-wish'),wishPreview=$('#pv-wish'),whoPreview=$('#pv-who');
 function fitGiftText(el,minSize){
  if(el.hidden||!el.clientHeight)return;
@@ -662,20 +693,19 @@ window.addEventListener('pageshow',()=>{renderWho();renderWish();});
 if('ResizeObserver' in window)new ResizeObserver(fitGift).observe($('.gift'));
 document.fonts?.ready.then(fitGift);
 ['c-from','c-phone'].forEach(id=>$('#'+id).addEventListener('input',function(){if(this.hasAttribute('aria-invalid'))check(this,id==='c-phone'?validPhone(this.value):this.value.trim().length>=2)}));
-let certSending=false;
 $('#certForm').addEventListener('submit',async function(e){
- e.preventDefault();if(certSending)return;renderWish();
+ e.preventDefault();if(certSending||!denominationsReady||!availableDenominations.includes(amt))return;renderWish();
  const from=$('#c-from').value.trim(),phone=$('#c-phone').value.trim(),recipient=$('#c-who').value.trim(),wish=$('#c-wish').value;
  if(!validate([[$('#c-from'),from.length>=2&&from.length<=100],[$('#c-phone'),validPhone(phone)]]))return;
- const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;btn.disabled=true;btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
+ const btn=$('#cert-submit'),msg=$('#cert-message');certSending=true;renderAmountChoice();btn.textContent='Отправляем…';msg.hidden=false;msg.textContent='Сохраняем заказ…';
  try{
   const amount=amt;
   await addDoc(collection(db,'certificates'),{amount,from,phone,recipient,wish,status:'new',createdAt:serverTimestamp()});
   msg.textContent='Заказ отправлен. Администратор свяжется с вами.';
   showDone('Заказ сертификата отправлен','Номинал: '+money(amount)+'\nДля: '+(recipient||'не указано'),true);
   $('#c-from').value='';$('#c-phone').value=PHONE_PREFIX;
- }catch(err){msg.textContent='Не удалось отправить заказ. Проверьте подключение и повторите попытку.';}
- finally{certSending=false;btn.disabled=false;btn.textContent='Заказать сертификат';}
+ }catch(err){msg.textContent=err.code==='permission-denied'?'Заказ не принят. Проверьте доступный номинал и попробуйте снова.':'Не удалось отправить заказ. Проверьте подключение и повторите попытку.';}
+ finally{certSending=false;renderAmountChoice();btn.textContent='Заказать сертификат';}
 });
 
 })();
