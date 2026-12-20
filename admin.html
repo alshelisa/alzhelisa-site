@@ -7,7 +7,7 @@
 <title>Управление — Alzhelisa</title>
 <link rel="stylesheet" href="./clients.css?v=6.23">
 <link rel="stylesheet" href="./finance.css?v=6.24">
-<link rel="stylesheet" href="./daily-summary.css?v=6.25">
+<link rel="stylesheet" href="./daily-summary.css?v=6.26">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600&family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#120a06;--card:#1c110a;--line:rgba(232,181,104,.35);--gold:#f0c27a;--gold2:#c98b3c;--text:#f3e4cf;--muted:#b9a58b;--danger:#e07a5f}
@@ -51,6 +51,11 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .course-status[data-state="completed"]{color:#e3dcd5;background:#393431}
 .admin-nav button[aria-pressed="true"]{background:rgba(201,139,60,.25);border-color:var(--gold);color:var(--gold);font-weight:600}
 .admin-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.admin-primary{margin-bottom:0;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.admin-subnav{margin-bottom:16px;padding:11px 0}
+#adminView .admin-subnav[hidden]{display:none}
+#allDates[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);background:rgba(201,139,60,.20);border-color:var(--gold);color:#fff1d4;font-weight:600}
+#allDates:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .section-title{font-size:24px;margin:0;color:var(--gold);font-weight:500}
 @media(max-width:480px){.admin-nav button{flex:1;min-width:0}.section-title{font-size:22px}}
 .booking-tools{display:grid;grid-template-columns:1fr 220px;gap:12px;margin-bottom:16px}
@@ -147,15 +152,21 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <h1>Панель администратора</h1>
    <button id="outBtn" class="ghost" type="button">Выйти</button>
   </div>
-  <nav class="admin-nav" aria-label="Разделы панели администратора">
+  <nav class="admin-nav admin-primary" aria-label="Главное меню админки">
    <button id="dailySummaryToggle" type="button" aria-haspopup="dialog" aria-controls="dailySummary">Сводки дня</button>
+   <button id="studioGroup" type="button" aria-controls="studioSubnav" aria-pressed="true">Работа студии</button>
+   <button id="editorGroup" type="button" aria-controls="editorSubnav" aria-pressed="false">Редактор сайта</button>
+  </nav>
+  <nav class="admin-nav admin-subnav" id="studioSubnav" aria-label="Работа студии">
    <button id="bookingsTab" type="button" aria-controls="bookingsPanel" aria-pressed="true">Записи <span id="newCount" class="badge new hidden">0</span></button>
    <button id="scheduleTab" type="button" aria-controls="schedulePanel" aria-pressed="false">Расписание</button>
    <button id="clientsTab" type="button" aria-controls="clientsPanel" aria-pressed="false">Клиенты</button>
-   <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
    <button id="financeTab" type="button" aria-controls="financePanel" aria-pressed="false">Финансы</button>
+  </nav>
+  <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
+   <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
   </nav>
@@ -178,7 +189,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
     <div id="newRequestsList"></div>
    </div>
    <div id="bookingCalendarView">
-   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend" data-calendar-legend></div><button id="allDates" type="button" class="ghost">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
+   <div class="box"><div id="bookingCalendar"></div><div class="cal-legend" data-calendar-legend></div><button id="allDates" type="button" class="ghost" aria-pressed="true">Все даты</button><p id="bookingDateLabel" class="msg"></p></div>
    <section id="dayAgenda" class="box day-agenda" aria-labelledby="dayAgendaHeading" hidden>
     <h3 id="dayAgendaHeading">Расписание дня</h3>
     <p class="msg" id="dayAgendaIntro"></p>
@@ -345,17 +356,31 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','finance'],editor:['services','about','contacts']};
+const adminSections=Object.values(adminGroups).flat();
+const lastAdminSection={studio:'bookings',editor:'services'};
+let activeAdminGroup='studio';
 function showSection(section) {
+  const group=adminGroups.editor.includes(section)?'editor':'studio';
+  activeAdminGroup=group;
+  lastAdminSection[group]=section;
+  for(const key of Object.keys(adminGroups)){
+    $(key+'Group').setAttribute('aria-pressed',String(group===key));
+    $(key+'Subnav').hidden=group!==key;
+  }
   if(section==='bookings')toggleRequests(false);
   if(section==='courses')courses.showList();
   if(section==='certificates')prepareCertificatePreview();
-  for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients','finance']){
+  for(const key of adminSections){
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
   clients.sections(section==='clients');finance.show(section==='finance');
 }
-for(const key of ['services','bookings','schedule','courses','contacts','certificates','about','clients','finance'])$(key+'Tab').addEventListener('click',
+for(const group of Object.keys(adminGroups))$(group+'Group').addEventListener('click',()=>{
+  if(group!==activeAdminGroup)clients.requestLeave(()=>showSection(lastAdminSection[group]));
+});
+for(const key of adminSections)$(key+'Tab').addEventListener('click',
  ()=>clients.requestLeave(()=>{showSection(key);if(key==='clients')clients.all();}));
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
@@ -431,6 +456,7 @@ onAuthStateChanged(auth, user => {
   for(const key of Object.keys(queueSources))queueSources[key]='loading';
   queueBusy.clear();$('orphanMsg').textContent='';$('orphanBookings').open=false;$('newRequestsMsg').textContent='';toggleRequests(false);renderNewRequests();
   if (user) {
+    lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
@@ -919,6 +945,7 @@ function renderCalendars(){
  if(scheduleSaving)$('scheduleDays').querySelectorAll('input,button').forEach(el=>el.disabled=true);
  bookingMonth ||= monthOf(today());scheduleMonth ||= monthOf(today());
  calendar('bookingCalendar',bookingMonth,bookingDate,d=>{bookingDate=d;renderCalendars();renderBookings();},m=>{bookingMonth=m;renderCalendars()},false);
+ $('allDates').setAttribute('aria-pressed',String(bookingDate===null));
  $('bookingDateLabel').textContent=bookingDate===null?'Показаны все даты':'Записи на '+displayDate(bookingDate);
  renderDayAgenda();
  calendar('scheduleCalendar',scheduleMonth,multiMode?selectedDates:editingDay,d=>{
