@@ -203,15 +203,15 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div id="giftConfig" class="box editor-form" hidden>
     <div class="gift-top"><div><h3>Показывать раздел на сайте</h3><div class="gift-muted" id="giftVisibility"></div></div><div id="giftMainSwitch"></div></div>
     <label for="giftFeatured"><span class="gift-feature-label">Выберите товар для акции</span><select id="giftFeatured"></select></label>
-    <div><button type="button" class="ghost" id="giftOpenPage">Открыть страницу подарков ↗</button></div>
+    <div id="giftStepsBar" class="gift-inline" hidden>
+     <button type="button" class="ghost" id="giftOpenPage">Открыть страницу подарков ↗</button>
+     <button type="button" id="giftStepsToggle" class="ghost" aria-controls="giftStepsForm" aria-expanded="false">Редактировать описание</button>
+     <span id="giftStepsMsg" class="msg" role="status"></span>
+    </div>
    </div>
    <div class="box editor-form">
     <div class="gift-top"><h3>Товары</h3><button type="button" id="giftAdd">Добавить товар</button></div>
     <p id="giftMsg" class="msg" role="status"></p>
-    <div id="giftStepsBar" class="gift-inline" hidden>
-     <button type="button" id="giftStepsToggle" class="ghost" aria-controls="giftStepsForm" aria-expanded="false">Редактировать описание</button>
-     <span id="giftStepsMsg" class="msg" role="status"></span>
-    </div>
     <form id="giftStepsForm" class="box editor-form" hidden>
      <h3>Как это работает</h3>
      <div class="gift-muted">Первая строка каждого блока — заголовок. Остальные строки отображаются под ним с теми же переносами.</div>
