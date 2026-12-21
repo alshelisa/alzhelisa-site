@@ -20,6 +20,10 @@ h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;color:var(--go
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 button,#clientsPanel .actions a.ghost[href^="tel:"]{font:inherit;cursor:pointer;border-radius:30px;padding:10px 20px;border:1px solid var(--gold2);background:rgba(201,139,60,.25);color:var(--text)}
 button.ghost{background:transparent;border-color:var(--line)}
+.admin-top-links{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.admin-top-links a.ghost{display:inline-flex;align-items:center;justify-content:center;font:inherit;border:1px solid var(--line);border-radius:30px;padding:10px 20px;background:transparent;color:var(--text);text-decoration:none}
+.admin-top-links a.ghost:hover{border-color:var(--gold2);color:var(--gold)}
+.admin-top-links a.ghost:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #clientsPanel .actions a.ghost[href^="tel:"]{display:inline-flex;align-items:center;justify-content:center;background:transparent;border-color:var(--line);text-decoration:none;text-align:center;box-sizing:border-box;max-width:100%}
 #clientsPanel .actions a.ghost[href^="tel:"]:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 button.danger{border-color:var(--danger);color:#f3b5a4;background:transparent}
@@ -154,7 +158,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
  <div id="adminView" class="hidden">
   <div class="top">
    <h1>Панель администратора</h1>
-   <button id="outBtn" class="ghost" type="button">Выйти</button>
+   <div class="admin-top-links">
+    <a class="ghost" href="./" target="_blank" rel="noopener" aria-label="На сайт (откроется в новой вкладке)">На сайт</a>
+    <button id="outBtn" class="ghost" type="button">Выйти</button>
+   </div>
   </div>
   <nav class="admin-nav admin-primary" aria-label="Главное меню админки">
    <button id="dailySummaryToggle" type="button" aria-haspopup="dialog" aria-controls="dailySummary">Сводки дня</button>
