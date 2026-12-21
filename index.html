@@ -119,6 +119,7 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
     <li><a href="#services" data-s="services">Услуги</a></li>
     <li><a href="#certificates" data-s="certificates">Сертификаты</a></li>
     <li><a href="#about" data-s="about">О студии</a></li>
+    <li data-gift-visibility hidden><a href="./gifts.html">Подарки</a></li>
     <li><a href="#reviews" data-s="reviews">Отзывы</a></li>
     <li><a href="#gallery" data-s="gallery">Галерея</a></li>
     <li><a href="#training" data-s="training">Обучение</a></li>
@@ -153,6 +154,13 @@ nav a.on::after,nav a:hover::after{transform:scaleX(1)}
  </div>
 </section>
 
+<style>
+[data-gift-visibility][hidden]{display:none!important}
+.gift-teaser{text-align:center;padding:22px 24px;border-top:1px solid rgba(232,181,104,.18);background:#21150d;color:#f0c27a}
+.gift-teaser a{display:inline-block;font:23px Georgia,serif;border-bottom:1px solid #9f703f;padding-bottom:3px}
+@media(min-width:1051px) and (max-width:1250px){#menu ul{column-gap:14px}}
+</style>
+<aside class="gift-teaser" data-gift-visibility hidden><a href="./gifts.html">Подарки за визиты →</a></aside>
 <!-- УСЛУГИ -->
 <style>
 #services{background:linear-gradient(180deg,#0e0704,#1a0f08 40%,#140b06)}
@@ -942,5 +950,6 @@ document.querySelectorAll('.az-gallery-grid[data-gallery-group]').forEach(strip=
  });
 })();
 </script>
+<script type="module" src="./gifts-public.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Подарки за визиты · Alzhelisa</title>
+<meta name="description" content="Витрина подарков студии Alzhelisa в Тюмени.">
+<link rel="stylesheet" href="./gifts.css?v=1">
+</head>
+<body>
+<header><div class="wrap bar">
+ <a class="mark" href="./#home">Alzhelisa</a>
+ <nav aria-label="Основное меню"><a href="./#services">Услуги</a><a href="./#about">О студии</a><a data-gift-visibility hidden href="./gifts.html" aria-current="page">Подарки за визиты</a><a href="./#contacts">Контакты</a></nav>
+ <a class="btn" href="./#services">Записаться к нам</a>
+</div></header>
+<main class="wrap">
+ <section id="giftState" class="gift-state" aria-live="polite"><h1>Подарки за визиты</h1><p>Загружаем витрину…</p><a href="./#home">← На главную</a></section>
+ <div id="giftView" hidden>
+  <section class="gift-hero" id="giftHero">
+   <div class="gift-intro"><span class="gift-kicker">КЛУБ ALZHELISA</span><h1>Подарки<br> за визиты</h1><p>Выберите, на что обменять бонусы студии.</p><a class="btn primary" id="giftJump" href="#giftListHeading">Смотреть подарки ↓</a></div>
+   <div class="gift-feature" id="giftFeature" hidden></div>
+  </section>
+  <div class="gift-steps" aria-label="Как это работает">
+   <div><span>01</span><div>Посещайте студию<small>Условия программы уточняйте у Алёны</small></div></div>
+   <div><span>02</span><div>Выберите подарок<small>Цена указана в бонусах</small></div></div>
+   <div><span>03</span><div>Обратитесь в студию<small>Алёна уточнит наличие и условия</small></div></div>
+  </div>
+  <section class="gift-catalog" aria-labelledby="giftListHeading">
+   <div class="gift-heading"><h2 id="giftListHeading" tabindex="-1">Витрина подарков</h2></div>
+   <p id="giftEmpty" hidden>На витрине пока нет подарков.</p>
+   <div id="giftProducts" class="gift-grid"></div>
+  </section>
+ </div>
+</main>
+<footer class="wrap"><a href="./#home">← На главную</a><span>Alzhelisa · Тюмень</span></footer>
+<template id="giftArtTemplate"><svg viewBox="0 0 64 40" width="88" role="presentation" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22zM32 28C26 26 20 20 19 11c6 1 10 5 13 11m0 6c6-2 12-8 13-17-6 1-10 5-13 11m0 6c-8 0-16-3-22-9 3-1 6-1 9 0m13 9c8 0 16-3 22-9-3-1-6-1-9 0m-31 15h36"/></svg></template>
+<script type="module" src="./gifts-public.js?v=1"></script>
+</body></html>

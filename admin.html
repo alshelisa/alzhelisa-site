@@ -170,9 +170,53 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
   <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
    <button id="servicesTab" type="button" aria-controls="servicesPanel" aria-pressed="false">Услуги</button>
    <button id="denominationsTab" type="button" aria-controls="denominationsPanel" aria-pressed="false">Сертификаты</button>
+   <button id="giftsTab" type="button" aria-controls="giftsPanel" aria-pressed="false">Подарки</button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
   </nav>
+  <section id="giftsPanel" class="hidden" aria-labelledby="giftsHeading">
+   <style>
+   #giftsPanel [hidden]{display:none!important}
+   #giftsPanel .gift-muted{color:var(--muted,#ae9884);font-size:13px}
+   #giftsPanel .gift-row{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line,#543c27)}
+   #giftsPanel .gift-row h3{margin:0;color:var(--gold,#e9b36a);overflow-wrap:anywhere}
+   #giftsPanel .gift-row p{margin:3px 0;color:var(--muted,#b1977e);font-size:13px}
+   #giftsPanel .gift-thumb{border-radius:8px;overflow:hidden;width:64px;height:60px;display:grid;place-items:center;background:#3a2617;color:#cc9a61}
+   #giftsPanel .gift-thumb img,#giftThumb img{display:block;width:100%;height:100%;object-fit:contain}
+   #giftThumb{width:140px;height:100px;background:#3a2617;border-radius:8px;overflow:hidden}
+   #giftsPanel .gift-actions,#giftsPanel .gift-inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+   #giftsPanel .gift-inline{font-size:13px}
+   #giftsPanel .gift-switch{position:relative;padding:0;border-radius:16px;width:52px;height:32px;min-width:52px;border:2px solid #777c83;background:#d8dbdd;box-shadow:none;transition:background .18s,border-color .18s}
+   #giftsPanel .gift-switch::after{content:"";position:absolute;width:16px;height:16px;left:6px;top:6px;background:#777c83;border-radius:50%;transition:transform .18s,background .18s}
+   #giftsPanel .gift-switch[aria-checked="true"]{background:#b18750;border-color:#eccc9c}
+   #giftsPanel .gift-switch[aria-checked="true"]::after{transform:translateX(20px);background:#fff1d9}
+   #giftsPanel .gift-switch:focus-visible{outline:2px solid #f5cf94;outline-offset:4px}
+   #giftConfig h3,#giftForm h3{margin:0}.gift-top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+   @media(max-width:620px){#giftsPanel .gift-row{grid-template-columns:58px minmax(0,1fr)}#giftsPanel .gift-actions{grid-column:2}}
+   </style>
+   <h2 class="section-title" id="giftsHeading">Подарки</h2>
+   <div id="giftConfig" class="box editor-form" hidden>
+    <div class="gift-top"><div><h3>Показывать раздел на сайте</h3><div class="gift-muted" id="giftVisibility"></div></div><div id="giftMainSwitch"></div></div>
+    <label>Выделенный подарок на первом экране<select id="giftFeatured"></select></label>
+    <a href="./gifts.html" target="_blank" rel="noopener">Открыть страницу подарков ↗</a>
+   </div>
+   <div class="box editor-form">
+    <div class="gift-top"><h3>Товары</h3><button type="button" id="giftAdd">Добавить товар</button></div>
+    <p id="giftMsg" class="msg" role="status"></p>
+    <form class="box editor-form" id="giftForm" hidden>
+     <h3 id="giftFormHeading">Новый товар</h3>
+     <label>Название<input id="giftName" maxlength="100" required></label>
+     <label>Описание<textarea id="giftDescription" rows="3" maxlength="800"></textarea></label>
+     <label>Цена в бонусах<input id="giftPoints" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>
+     <label>Фото товара<input id="giftPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
+     <div id="giftThumb" hidden></div>
+     <div><button type="button" class="ghost" id="giftPhotoClear" hidden>Убрать фото</button></div>
+     <p id="giftFormMsg" class="msg" role="status"></p>
+     <div class="gift-inline"><button type="submit" id="giftSave">Сохранить товар</button><button type="button" class="ghost" id="giftCancel">Отмена</button></div>
+    </form>
+    <div id="giftList"></div>
+   </div>
+  </section>
      <section id="reviewsPanel" class="hidden" aria-labelledby="reviewsHeading">
     <style>
     .az-moderation-card{margin-top:12px;min-width:0}
@@ -379,6 +423,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </dialog>
 
 <script type="module">
+import {mountGiftAdmin} from './gifts-admin.js?v=1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.32';
@@ -404,13 +449,15 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','about','contacts']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','gifts','about','contacts']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services'};
-let activeAdminGroup='studio';
+let activeAdminGroup='studio',activeAdminSection='bookings';
+const gifts=mountGiftAdmin($('giftsPanel'));
+const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):next());
 function showSection(section) {
   const group=adminGroups.editor.includes(section)?'editor':'studio';
-  activeAdminGroup=group;
+  activeAdminGroup=group;activeAdminSection=section;
   lastAdminSection[group]=section;
   for(const key of Object.keys(adminGroups)){
     $(key+'Group').setAttribute('aria-pressed',String(group===key));
@@ -426,10 +473,10 @@ function showSection(section) {
   clients.sections(section==='clients');finance.show(section==='finance');
 }
 for(const group of Object.keys(adminGroups))$(group+'Group').addEventListener('click',()=>{
-  if(group!==activeAdminGroup)clients.requestLeave(()=>showSection(lastAdminSection[group]));
+  if(group!==activeAdminGroup)leavePanel(()=>showSection(lastAdminSection[group]));
 });
 for(const key of adminSections)$(key+'Tab').addEventListener('click',
- ()=>clients.requestLeave(()=>{showSection(key);if(key==='clients')clients.all();}));
+ ()=>{if(key==='gifts'&&activeAdminSection==='gifts')return;leavePanel(()=>{showSection(key);if(key==='clients')clients.all();});});
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
@@ -506,10 +553,10 @@ $('loginForm').addEventListener('submit', async e => {
     $('lBtn').disabled = false;
   }
 });
-$('outBtn').addEventListener('click',()=>clients.requestLeave(()=>signOut(auth)));
+$('outBtn').addEventListener('click',()=>leavePanel(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();reviews.clear();
+  certificateDenominations.clear();reviews.clear();gifts.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -520,7 +567,7 @@ onAuthStateChanged(auth, user => {
     lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    certificateDenominations.start();reviews.start();
+    certificateDenominations.start();reviews.start();gifts.start();
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
