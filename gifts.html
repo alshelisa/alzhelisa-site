@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Great+Vibes&family=Montserrat:wght@300;400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./gifts.css?v=4.1">
+<link rel="stylesheet" href="./gifts.css?v=5">
 <link rel="stylesheet" href="./site-header.css?v=2">
 </head>
 <body>
@@ -43,9 +43,9 @@
    <div class="gift-feature" id="giftFeature" hidden></div>
   </section>
   <div class="gift-steps" aria-label="Как это работает">
-   <div><span>01</span><div>Посещайте студию<small>Условия программы уточняйте у Алёны</small></div></div>
-   <div><span>02</span><div>Выберите подарок<small>Цена указана в бонусах</small></div></div>
-   <div><span>03</span><div>Обратитесь в студию<small>Алёна уточнит наличие и условия</small></div></div>
+   <div><span>01</span><div><span data-gift-step-title>Посещайте студию</span><small>Условия программы уточняйте у Алёны</small></div></div>
+   <div><span>02</span><div><span data-gift-step-title>Выберите подарок</span><small>Цена указана в бонусах</small></div></div>
+   <div><span>03</span><div><span data-gift-step-title>Обратитесь в студию</span><small>Алёна уточнит наличие и условия</small></div></div>
   </div>
   <section class="gift-catalog" aria-labelledby="giftListHeading">
    <div class="gift-heading"><h2 id="giftListHeading" tabindex="-1">Витрина подарков</h2></div>
@@ -63,5 +63,5 @@
 </dialog>
 <template id="giftArtTemplate"><svg viewBox="0 0 64 40" width="88" role="presentation" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M32 6c-4 6-4 14 0 22 4-8 4-16 0-22zM32 28C26 26 20 20 19 11c6 1 10 5 13 11m0 6c6-2 12-8 13-17-6 1-10 5-13 11m0 6c-8 0-16-3-22-9 3-1 6-1 9 0m13 9c8 0 16-3 22-9-3-1-6-1-9 0m-31 15h36"/></svg></template>
 <script type="module" src="./site-header.js?v=2"></script>
-<script type="module" src="./gifts-public.js?v=4"></script>
+<script type="module" src="./gifts-public.js?v=5"></script>
 </body></html>

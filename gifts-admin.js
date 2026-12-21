@@ -1,4 +1,4 @@
-import {watchConfig,watchProducts,saveConfig,saveProduct,toggleProduct,defaultConfig,points,picture} from './gifts-data.js?v=1';
+import {watchConfig,watchProducts,saveConfig,saveProduct,toggleProduct,defaultConfig,points,picture,giftSteps,saveGiftSteps} from './gifts-data.js?v=2';
 function el(tag,text,cls){const x=document.createElement(tag);if(text)x.textContent=text;if(cls)x.className=cls;return x;}
 function sw(on,label){const t=el('button','','gift-switch');t.type='button';t.setAttribute('role','switch');t.setAttribute('aria-checked',String(on));t.setAttribute('aria-label',label);t.title=label;return t;}
 async function jpeg(file){
@@ -17,6 +17,30 @@ async function jpeg(file){
 }
 export function mountGiftAdmin(root){
  const get=id=>root.querySelector('#'+id), form=get('giftForm'), list=get('giftList'), message=get('giftMsg'), formMsg=get('giftFormMsg'), feature=get('giftFeatured'), pane=get('giftConfig'), add=get('giftAdd'), selectPhoto=get('giftPhoto'), pickPhoto=get('giftPhotoPick'), thumb=get('giftThumb');
+ const stepsForm=get('giftStepsForm'),stepSave=get('giftStepsSave'),stepMsg=get('giftStepsMsg'),stepFields=[1,2,3].map(i=>get('giftStep'+i));
+ let draft=null,stepSaving=false;
+ function stepNote(text='',err=false){stepMsg.textContent=text;stepMsg.classList.toggle('err',err);}
+ function paintSteps(){
+  stepsForm.hidden=!ready;
+  const values=draft??giftSteps(config);
+  stepFields.forEach((field,i)=>{if(field.value!==values[i])field.value=values[i];field.disabled=stepSaving;});
+  stepSave.disabled=!draft||stepSaving||busy;
+ }
+ stepsForm.oninput=()=>{
+  const values=stepFields.map(x=>x.value);
+  draft=values.every((s,i)=>s===giftSteps(config)[i])?null:values;
+  stepNote();paintSteps();
+ };
+ stepsForm.onsubmit=async e=>{
+  e.preventDefault();if(!draft||stepSaving||busy)return;
+  const values=draft.map(s=>s.trim());if(values.some(s=>!s||s.length>600)){stepNote('Заполните все три блока: до 600 символов каждый.',true);return;}
+  const own=session;stepSaving=true;stepNote();paintSteps();
+  try{
+   await saveGiftSteps(values);
+   if(own===session){config={...config,step1:values[0],step2:values[1],step3:values[2]};draft=null;stepNote('Тексты сохранены.');}
+  }catch{if(own===session)stepNote('Не удалось сохранить тексты. Проверьте подключение и права.',true);}
+  finally{if(own===session){stepSaving=false;paintSteps();}}
+ };
  let config=defaultConfig(),items=[],ready=false,loaded=false,busy=false,version=0,unsub=[],current=null,photo='',photoJob=0,photoBusy=false,dirty={},session=0;
  function note(msg='',err=false){message.textContent=msg;message.classList.toggle('err',err);}
  const master=sw(false,'Показывать раздел «Подарки» на сайте');get('giftMainSwitch').append(master);
@@ -26,7 +50,7 @@ export function mountGiftAdmin(root){
  function thumbUpdate(){const img=picture(photo);thumb.replaceChildren();if(img){img.alt='Предпросмотр фото товара';thumb.append(img);}thumb.hidden=!img;pickPhoto.textContent=img?'Заменить фото':'Загрузить фото';get('giftPhotoClear').hidden=!img;}
  function open(x=null){if(!canDiscard())return;close();current=x;photo=x?.image||'';get('giftFormHeading').textContent=x?'Редактировать товар':'Новый товар';get('giftName').value=x?.name||'';get('giftDescription').value=x?.description||'';get('giftPoints').value=x?.points??'';get('giftInStock').checked=x?.inStock===true;form.hidden=false;thumbUpdate();get('giftName').focus();}
  function paint(){
-  pane.hidden=!ready;add.disabled=!loaded||busy;
+  paintSteps();pane.hidden=!ready;add.disabled=!loaded||busy;
   master.setAttribute('aria-checked',String(config.enabled===true));master.disabled=busy||!ready;
   status(pane,'giftVisibility',config.enabled?'Витрина видна посетителям сайта.':'Витрина скрыта. Товары можно готовить заранее.');
   const choices=[new Option('Без акции','')];
@@ -69,10 +93,10 @@ export function mountGiftAdmin(root){
   const id=current?.id, patch={name,description,points:value,image:photo,inStock:get('giftInStock').checked};if(!id)patch.visible=false;
   run(()=>saveProduct(id,patch),id?'Товар сохранён.':'Товар добавлен и пока скрыт. Включите его тумблер, когда он будет готов.',close,true);
  };
- function clear(){session++;version++;unsub.forEach(stop=>stop());unsub=[];ready=loaded=busy=false;config=defaultConfig();items=[];close();get('giftSave').disabled=false;note();paint();}
+ function clear(){draft=null;stepSaving=false;stepNote();session++;version++;unsub.forEach(stop=>stop());unsub=[];ready=loaded=busy=false;config=defaultConfig();items=[];close();get('giftSave').disabled=false;note();paint();}
  function start(){
   clear();const stamp=version;const failed=()=>{if(stamp===version)note('Не удалось загрузить подарки. Проверьте подключение и права.',true);};
   unsub=[watchConfig(x=>{if(stamp===version){config=x;ready=true;paint();}},failed),watchProducts(false,x=>{if(stamp===version){items=x;loaded=true;paint();}},failed)];
  }
- paint();return{start,clear,requestLeave(next){if(canDiscard()){close();next();}}};
+ paint();return{start,clear,requestLeave(next){if(!canDiscard()||stepSaving)return;if(draft&&!window.confirm('Тексты витрины не сохранены. Уйти без сохранения?'))return;draft=null;stepNote();paintSteps();close();next();}};
 }

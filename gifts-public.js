@@ -1,5 +1,16 @@
-import {watchConfig,watchProducts,points,picture} from './gifts-data.js?v=1';
+import {watchConfig,watchProducts,points,picture,giftSteps} from './gifts-data.js?v=2';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+const stepTitles=[...document.querySelectorAll('[data-gift-step-title]')];
+function paintSteps(config){
+ giftSteps(config).forEach((value,i)=>{
+  const title=stepTitles[i];if(!title)return;
+  const [first,...rest]=value.split('\n');
+  title.textContent=first;
+  const description=title.nextElementSibling;
+  description.textContent=rest.join('\n');
+  description.hidden=rest.length===0;
+ });
+}
 const decor=document.getElementById('giftArtTemplate');
 const view=document.querySelector('#giftView');
 const state=document.querySelector('#giftState');
@@ -80,7 +91,7 @@ function paint(){
  document.querySelector('#giftJump').hidden=items.length===0;
 }
 watchConfig(x=>{
- settings=x;const enabled=x.enabled===true;hideLinks(!enabled);
+ settings=x;paintSteps(x);const enabled=x.enabled===true;hideLinks(!enabled);
  if(!view)return;
  if(enabled===lastEnabled){paint();return;}
  lastEnabled=enabled;const own=++cycle;stop?.();stop=null;items=null;
