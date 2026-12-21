@@ -24,7 +24,7 @@ export function mountGiftAdmin(root){
  function canDiscard(){return form.hidden||!dirty.changed||window.confirm('В товаре есть несохранённые изменения. Закрыть без сохранения?');}
  function close(){form.hidden=true;form.reset();current=null;photo='';photoJob++;photoBusy=false;dirty={};thumb.replaceChildren();thumb.hidden=true;formMsg.textContent='';}
  function thumbUpdate(){const img=picture(photo);thumb.replaceChildren();if(img){img.alt='Предпросмотр фото товара';thumb.append(img);}thumb.hidden=!img;pickPhoto.textContent=img?'Заменить фото':'Загрузить фото';get('giftPhotoClear').hidden=!img;}
- function open(x=null){if(!canDiscard())return;close();current=x;photo=x?.image||'';get('giftFormHeading').textContent=x?'Редактировать товар':'Новый товар';get('giftName').value=x?.name||'';get('giftDescription').value=x?.description||'';get('giftPoints').value=x?.points??'';form.hidden=false;thumbUpdate();get('giftName').focus();}
+ function open(x=null){if(!canDiscard())return;close();current=x;photo=x?.image||'';get('giftFormHeading').textContent=x?'Редактировать товар':'Новый товар';get('giftName').value=x?.name||'';get('giftDescription').value=x?.description||'';get('giftPoints').value=x?.points??'';get('giftInStock').checked=x?.inStock===true;form.hidden=false;thumbUpdate();get('giftName').focus();}
  function paint(){
   pane.hidden=!ready;add.disabled=!loaded||busy;
   master.setAttribute('aria-checked',String(config.enabled===true));master.disabled=busy||!ready;
@@ -35,7 +35,7 @@ export function mountGiftAdmin(root){
   list.replaceChildren();if(!loaded||!items.length){list.append(el('p',loaded?'Товаров пока нет. Нажмите «Добавить товар».':'Загружаем товары…','gift-muted'));return;}
   for(const x of items){
    const row=el('article','','gift-row'), art=el('div','','gift-thumb'), img=picture(x.image);if(img)art.append(img);else art.textContent='✧';
-   const info=el('div','','gift-info');info.append(el('h3',x.name),el('p',points(x.points)+(x.id===config.featured?' · Выделен на витрине':'')));
+   const info=el('div','','gift-info');info.append(el('h3',x.name),el('p',points(x.points)+(x.inStock===true?' · В наличии':'')+(x.id===config.featured?' · Выделен на витрине':'')));
    const actions=el('div','','gift-actions'), edit=el('button','Редактировать','ghost');edit.type='button';edit.disabled=busy;edit.onclick=()=>open(x);
    const label=el('div','','gift-inline'), t=sw(x.visible,'Показывать товар «'+x.name+'»');t.disabled=busy;t.onclick=()=>run(()=>toggleProduct(x.id,!x.visible),x.visible?'Товар скрыт.':'Товар отображается на включённой витрине.');
    label.append(t,el('span',x.visible?'Виден':'Скрыт'));actions.append(label,edit);row.append(art,info,actions);list.append(row);
@@ -66,7 +66,7 @@ export function mountGiftAdmin(root){
   e.preventDefault();if(photoBusy||busy)return;
   const name=get('giftName').value.trim(),description=get('giftDescription').value.trim(),value=Number(get('giftPoints').value);
   if(!name||!Number.isInteger(value)||value<1||value>99999){formMsg.textContent='Укажите название и целую цену от 1 до 99 999 бонусов.';return;}
-  const id=current?.id, patch={name,description,points:value,image:photo};if(!id)patch.visible=false;
+  const id=current?.id, patch={name,description,points:value,image:photo,inStock:get('giftInStock').checked};if(!id)patch.visible=false;
   run(()=>saveProduct(id,patch),id?'Товар сохранён.':'Товар добавлен и пока скрыт. Включите его тумблер, когда он будет готов.',close,true);
  };
  function clear(){session++;version++;unsub.forEach(stop=>stop());unsub=[];ready=loaded=busy=false;config=defaultConfig();items=[];close();get('giftSave').disabled=false;note();paint();}

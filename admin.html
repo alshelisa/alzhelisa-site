@@ -186,6 +186,8 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    #giftThumb{width:min(100%,220px);aspect-ratio:1727 / 911;background:#3a2617;border:1px solid var(--line,#543c27);border-radius:8px;overflow:hidden}
    #giftsPanel .gift-photo-field{display:grid;gap:8px;justify-items:start}
    #giftsPanel .gift-photo-field>span{font-size:14px;color:var(--text,#f3e4cf)}
+   #giftsPanel .gift-stock-field{display:flex;align-items:center;gap:9px;font-size:15px;color:var(--text,#f3e4cf)}
+   #giftsPanel .gift-stock-field input{accent-color:#c38d4f;width:17px;height:17px;margin:0}
    #giftsPanel .gift-feature-label{font-size:clamp(16px,2.5vw,18px);font-weight:600;color:var(--gold,#f0c27a)}
    #giftsPanel .gift-actions,#giftsPanel .gift-inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
    #giftsPanel .gift-inline{font-size:13px}
@@ -211,6 +213,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
      <label>Название<input id="giftName" maxlength="100" required></label>
      <label>Описание<textarea id="giftDescription" rows="3" maxlength="800"></textarea></label>
      <label>Цена в бонусах<input id="giftPoints" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>
+     <label class="gift-stock-field"><input id="giftInStock" type="checkbox"> В наличии</label>
      <div class="gift-photo-field">
       <span id="giftPhotoLabel">Фото товара</span>
       <input id="giftPhoto" type="file" aria-labelledby="giftPhotoLabel" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
@@ -429,7 +432,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </dialog>
 
 <script type="module">
-import {mountGiftAdmin} from './gifts-admin.js?v=3';
+import {mountGiftAdmin} from './gifts-admin.js?v=4';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.32';
