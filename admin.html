@@ -131,6 +131,9 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .agenda-off{--tone:#c2b7ab;--fill:#302a24;--edge:#544c41}
 .booking-card.agenda-target{outline:2px solid #ffce86;outline-offset:3px}
 @media(max-width:530px){.day-agenda-row{grid-template-columns:auto minmax(0,1fr);font-size:13px;padding-left:8px;padding-right:8px;column-gap:9px}.day-agenda-row small{grid-column:2;text-align:left}}
+.client-dialog .client-name-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.client-dialog .client-name-fields input{min-width:0}
+@media(max-width:540px){.client-dialog .client-name-fields{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="./course.css">
 </head>
@@ -447,7 +450,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
-import {clientPanel,clientPhone} from './clients.js?v=6.32';
+import {clientPanel,clientPhone} from './clients.js?v=6.32.1';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';

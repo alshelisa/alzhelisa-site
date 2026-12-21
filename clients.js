@@ -12,7 +12,10 @@ export function clientPhone(raw){
 const phoneLabel=p=>{const c=clientPhone(p);return c?formatPhone(c):p||'—';};
 const clean=(s,n)=>String(s??'').trim().slice(0,n);
 const norm=s=>String(s??'').toLocaleLowerCase('ru').replaceAll('ё','е').trim().replace(/\s+/g,' ');
-const matches=(c,term)=>!term||norm(c.name).includes(norm(term))||(
+const fullClientName=c=>[c.lastName,c.name,c.patronymic].filter(Boolean).join(' ');
+const compareClients=(a,b)=>fullClientName(a).localeCompare(fullClientName(b),'ru')||a.id.localeCompare(b.id);
+const initials=name=>name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
+const matches=(c,term)=>!term||norm(fullClientName(c)).includes(norm(term))||(
  /^\+?[\d() .-]+$/.test(term)&&!!term.replace(/\D/g,'')&&
  (clientPhone(term)?c.phone===clientPhone(term):c.phone?.replace(/\D/g,'').includes(term.replace(/\D/g,''))));
 const key=(kind,id)=>kind+'_'+id;
@@ -48,7 +51,7 @@ export function birthdaysOnDay(profiles,day){
   if(typeof p.birth!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(p.birth)||p.birth.slice(5)!==monthDay)return false;
   const birth=new Date(p.birth+'T00:00:00Z');
   return Number.isFinite(+birth)&&birth.toISOString().slice(0,10)===p.birth;
- }).sort((a,b)=>a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id)).map(({id,name})=>({id,name}));
+ }).sort(compareClients).map(c=>({id:c.id,name:fullClientName(c)}));
 }
 
 const emptyStats=()=>({visits:0,cents:0,missing:0,latestVisitDay:null});
@@ -85,7 +88,7 @@ export function sortClientCatalog(entries,sort,stats){
  const adjustment=sort==='high'?-1:sort==='low'?1:0;
  const cents=p=>stats?.get(p.id)?.cents??0;
  return [...entries].sort((a,b)=>(adjustment&&stats?adjustment*(cents(a)-cents(b)):0)||
-  a.name.localeCompare(b.name,'ru')||a.id.localeCompare(b.id));
+  compareClients(a,b));
 }
 
 export function clientPanel(env){
@@ -266,17 +269,21 @@ export function clientPanel(env){
   const d=modal(subject,!!existing&&!source),form=el('form',null,'client-fields');
   const name=input('text',existing?.name??source?.name??'',100),phone=input('tel',existing?.phone??source?.phone??'',32),birth=input('date',existing?.birth??'');
   attachPhoneMask(phone);
+  const lastName=input('text',existing?.lastName??'',100),patronymic=input('text',existing?.patronymic??'',100);
   name.required=phone.required=true;birth.max=new Date().toISOString().slice(0,10);
-  form.append(field('ФИО',name),field('Телефон',phone),field('Дата рождения (необязательно)',birth));
+  const names=el('div',null,'client-name-fields');
+  names.append(field('Фамилия',lastName),field('Имя',name),field('Отчество',patronymic));
+  form.append(names,field('Телефон',phone),field('Дата рождения (необязательно)',birth));
   const foot=el('div',null,'actions');const saveBtn=el('button',source?'Создать карточку и привязать':'Сохранить','');saveBtn.type='submit';
   foot.append(btn(source?'Привязать позже':'Отмена',()=>{if(d.inline)requestLeave(()=>{});else dismiss(null);}),saveBtn);form.append(foot);d.content.append(form);
   form.onsubmit=e=>{
    e.preventDefault();
-   const data={name:clean(name.value,100),phone:clientPhone(phone.value),birth:birth.value};
+   const data={lastName:clean(lastName.value,100),name:name.value===existing?.name?existing.name:clean(name.value,100),patronymic:clean(patronymic.value,100),phone:clientPhone(phone.value),birth:birth.value};
    if(data.name.length<2||!validPhone(phone.value)||!data.phone){d.message.textContent='Введите имя и полный номер телефона.';return;}
+   if(fullClientName(data).length>100){d.message.textContent='Фамилия, имя и отчество вместе должны занимать не больше 100 символов.';return;}
    if(data.birth&&(!/^\d{4}-\d{2}-\d{2}$/.test(data.birth)||data.birth>birth.max)){d.message.textContent='Проверьте дату рождения.';return;}
    if(!usable()){d.message.textContent='Нет подтверждённого ответа Firebase. Попробуйте позже.';return;}
-   const dup=[...profiles.values()].find(c=>c.id!==existing?.id&&c.phone===data.phone&&norm(c.name)===norm(data.name));
+   const dup=[...profiles.values()].find(c=>c.id!==existing?.id&&c.phone===data.phone&&norm(fullClientName(c))===norm(fullClientName(data)));
    if(dup){d.message.textContent='Уже есть карточка с таким именем и телефоном. Проверьте существующую карточку.';return;}
    const samePhone=[...profiles.values()].find(c=>c.id!==existing?.id&&c.phone===data.phone);
    if(samePhone&&!d.lock&&!confirm('Этот телефон уже есть в другой карточке. Сохранить отдельно?'))return;
@@ -316,7 +323,7 @@ export function clientPanel(env){
    results.replaceChildren();
    candidates.slice(0,30).forEach(c=>{
     const item=el('div',null,'client-match'),data=el('div');
-    data.append(el('strong',c.name),el('div',phoneLabel(c.phone)+(c.birth?' · '+born(c.birth):''),'client-sub'));
+    data.append(el('strong',fullClientName(c)),el('div',phoneLabel(c.phone)+(c.birth?' · '+born(c.birth):''),'client-sub'));
     const pick=btn(c.id===expected?'Уже привязана':'Привязать',()=>{
      if(change&&!confirm('Заменить привязку этой записи? Сам сеанс и его оплата не изменятся.'))return;
      action(d,()=>writeLink(source,c.id,{expected}));
@@ -586,22 +593,22 @@ export function clientPanel(env){
    const list=el('div',null,'client-list');
    for(const entry of filtered){
     const button=btn(null,()=>view(entry.id));
-    const other=el('span',null,'client-list-identity');other.append(el('strong',entry.name),el('small',phoneLabel(entry.phone)));
+    const displayName=fullClientName(entry),other=el('span',null,'client-list-identity');other.append(el('strong',displayName),el('small',phoneLabel(entry.phone)));
     const revenue=el('span',null,'client-list-revenue');
     revenue.append(el('strong',stats?money((stats.get(entry.id)?.cents??0)/100):'—'),el('small','Поступления'));
     const arrow=el('span','›','client-list-arrow');arrow.setAttribute('aria-hidden','true');
-    button.append(el('span',entry.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'client-avatar'),other,revenue,arrow);
+    button.append(el('span',initials(displayName),'client-avatar'),other,revenue,arrow);
     list.append(button);
    }
    host.append(list);return;
   }
   host.append(btn('‹ Все клиенты',()=>requestLeave(all)));
   const panel=el('div',null,'client-profile-head'),who=el('div',null,'client-who'),nameBlock=el('div');
-  const name=el('h2',p.name);name.tabIndex=-1;
+  const displayName=fullClientName(p),name=el('h2',displayName);name.tabIndex=-1;
   nameBlock.append(name,el('p',phoneLabel(p.phone)+(p.birth?' · Дата рождения: '+born(p.birth):''),'client-sub'));
-  who.append(el('span',p.name.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase(),'client-avatar'),nameBlock);
+  who.append(el('span',initials(displayName),'client-avatar'),nameBlock);
   const controls=el('div',null,'actions');const call=el('a','Позвонить','ghost');call.href='tel:'+p.phone;
-  controls.append(call,btn('Редактировать',()=>requestLeave(()=>profileEditor({existing:p}))),btn('Записать',()=>requestLeave(()=>env.book(p)),''));
+  controls.append(call,btn('Редактировать',()=>requestLeave(()=>profileEditor({existing:p}))),btn('Записать',()=>requestLeave(()=>env.book({...p,name:displayName})),''));
   panel.append(who,controls);host.append(panel);
   const tabs=el('nav',null,'client-tabs');tabs.setAttribute('aria-label','Вкладки карточки клиента');
   for(const [key,label] of [['overview','Обзор'],['history','История'],['health','Здоровье'],['notes','Заметки']]){
