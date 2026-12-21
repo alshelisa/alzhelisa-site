@@ -50,6 +50,7 @@ export function mountGiftAdmin(root){
  master.onclick=()=>{const enabled=!config.enabled;run(()=>saveConfig({enabled,featured:config.featured||''}),enabled?'Витрина включена.':'Витрина скрыта.');};
  feature.onchange=()=>{const featured=feature.value;run(()=>saveConfig({featured,enabled:config.enabled===true}),'Выделенный подарок обновлён.');};
  add.onclick=()=>open();
+ get('giftOpenPage').addEventListener('click',()=>window.open('./gifts.html','_blank','noopener'));
  get('giftCancel').onclick=()=>{if(canDiscard())close();};
  form.oninput=()=>{dirty.changed=true;};
  get('giftPhotoClear').onclick=()=>{photoJob++;photoBusy=false;get('giftSave').disabled=busy;photo='';selectPhoto.value='';dirty.changed=true;thumbUpdate();};

@@ -198,7 +198,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <div id="giftConfig" class="box editor-form" hidden>
     <div class="gift-top"><div><h3>Показывать раздел на сайте</h3><div class="gift-muted" id="giftVisibility"></div></div><div id="giftMainSwitch"></div></div>
     <label>Выделенный подарок на первом экране<select id="giftFeatured"></select></label>
-    <a href="./gifts.html" target="_blank" rel="noopener">Открыть страницу подарков ↗</a>
+    <div><button type="button" class="ghost" id="giftOpenPage">Открыть страницу подарков ↗</button></div>
    </div>
    <div class="box editor-form">
     <div class="gift-top"><h3>Товары</h3><button type="button" id="giftAdd">Добавить товар</button></div>
@@ -423,7 +423,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </dialog>
 
 <script type="module">
-import {mountGiftAdmin} from './gifts-admin.js?v=1';
+import {mountGiftAdmin} from './gifts-admin.js?v=2';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.32';
