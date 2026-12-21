@@ -183,7 +183,10 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    #giftsPanel .gift-row p{margin:3px 0;color:var(--muted,#b1977e);font-size:13px}
    #giftsPanel .gift-thumb{border-radius:8px;overflow:hidden;width:64px;height:60px;display:grid;place-items:center;background:#3a2617;color:#cc9a61}
    #giftsPanel .gift-thumb img,#giftThumb img{display:block;width:100%;height:100%;object-fit:contain}
-   #giftThumb{width:140px;height:100px;background:#3a2617;border-radius:8px;overflow:hidden}
+   #giftThumb{width:min(100%,220px);aspect-ratio:1727 / 911;background:#3a2617;border:1px solid var(--line,#543c27);border-radius:8px;overflow:hidden}
+   #giftsPanel .gift-photo-field{display:grid;gap:8px;justify-items:start}
+   #giftsPanel .gift-photo-field>span{font-size:14px;color:var(--text,#f3e4cf)}
+   #giftsPanel .gift-feature-label{font-size:clamp(16px,2.5vw,18px);font-weight:600;color:var(--gold,#f0c27a)}
    #giftsPanel .gift-actions,#giftsPanel .gift-inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
    #giftsPanel .gift-inline{font-size:13px}
    #giftsPanel .gift-switch{position:relative;padding:0;border-radius:16px;width:52px;height:32px;min-width:52px;border:2px solid #777c83;background:#d8dbdd;box-shadow:none;transition:background .18s,border-color .18s}
@@ -197,7 +200,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <h2 class="section-title" id="giftsHeading">Подарки</h2>
    <div id="giftConfig" class="box editor-form" hidden>
     <div class="gift-top"><div><h3>Показывать раздел на сайте</h3><div class="gift-muted" id="giftVisibility"></div></div><div id="giftMainSwitch"></div></div>
-    <label>Выделенный подарок на первом экране<select id="giftFeatured"></select></label>
+    <label for="giftFeatured"><span class="gift-feature-label">Выберите товар для акции</span><select id="giftFeatured"></select></label>
     <div><button type="button" class="ghost" id="giftOpenPage">Открыть страницу подарков ↗</button></div>
    </div>
    <div class="box editor-form">
@@ -208,9 +211,12 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
      <label>Название<input id="giftName" maxlength="100" required></label>
      <label>Описание<textarea id="giftDescription" rows="3" maxlength="800"></textarea></label>
      <label>Цена в бонусах<input id="giftPoints" type="number" inputmode="numeric" min="1" max="99999" step="1" required></label>
-     <label>Фото товара<input id="giftPhoto" type="file" accept="image/jpeg,image/png,image/webp,image/avif"></label>
-     <div id="giftThumb" hidden></div>
-     <div><button type="button" class="ghost" id="giftPhotoClear" hidden>Убрать фото</button></div>
+     <div class="gift-photo-field">
+      <span id="giftPhotoLabel">Фото товара</span>
+      <input id="giftPhoto" type="file" aria-labelledby="giftPhotoLabel" accept="image/jpeg,image/png,image/webp,image/avif" hidden>
+      <div id="giftThumb" hidden></div>
+      <div class="gift-inline"><button type="button" class="ghost" id="giftPhotoPick">Загрузить фото</button><button type="button" class="ghost" id="giftPhotoClear" hidden>Убрать фото</button></div>
+     </div>
      <p id="giftFormMsg" class="msg" role="status"></p>
      <div class="gift-inline"><button type="submit" id="giftSave">Сохранить товар</button><button type="button" class="ghost" id="giftCancel">Отмена</button></div>
     </form>
@@ -423,7 +429,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 </dialog>
 
 <script type="module">
-import {mountGiftAdmin} from './gifts-admin.js?v=2';
+import {mountGiftAdmin} from './gifts-admin.js?v=3';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
 import {clientPanel,clientPhone} from './clients.js?v=6.32';

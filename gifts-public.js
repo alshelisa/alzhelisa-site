@@ -28,9 +28,10 @@ function paint(){
  const featured=items.find(x=>x.id===settings.featured);
  feature.replaceChildren();feature.hidden=!featured;hero.classList.toggle('with-feature',!!featured);
  if(featured){
-  const caption=el('div','','gift-feature-caption'),text=el('div');
-  text.append(el('span','ПОДАРОК В ВИТРИНЕ','gift-kicker'),el('h2',featured.name));
-  caption.append(text,el('strong',points(featured.points),'gift-price'));feature.append(art(featured.image),caption);
+  const imageBox=art(featured.image),caption=el('div','','gift-feature-caption'),price=el('div','','gift-feature-price');
+  imageBox.append(el('span','Акция дня','gift-ribbon'));
+  price.append(el('strong',points(featured.points),'gift-price'),el('small','Цена подарка'));
+  caption.append(el('h2',featured.name),price);feature.append(imageBox,caption);
  }
  list.replaceChildren(...items.map(card));
  document.querySelector('#giftEmpty').hidden=items.length!==0;

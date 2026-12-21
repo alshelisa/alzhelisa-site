@@ -16,20 +16,20 @@ async function jpeg(file){
  }finally{URL.revokeObjectURL(url);}
 }
 export function mountGiftAdmin(root){
- const get=id=>root.querySelector('#'+id), form=get('giftForm'), list=get('giftList'), message=get('giftMsg'), formMsg=get('giftFormMsg'), feature=get('giftFeatured'), pane=get('giftConfig'), add=get('giftAdd'), selectPhoto=get('giftPhoto'), thumb=get('giftThumb');
+ const get=id=>root.querySelector('#'+id), form=get('giftForm'), list=get('giftList'), message=get('giftMsg'), formMsg=get('giftFormMsg'), feature=get('giftFeatured'), pane=get('giftConfig'), add=get('giftAdd'), selectPhoto=get('giftPhoto'), pickPhoto=get('giftPhotoPick'), thumb=get('giftThumb');
  let config=defaultConfig(),items=[],ready=false,loaded=false,busy=false,version=0,unsub=[],current=null,photo='',photoJob=0,photoBusy=false,dirty={},session=0;
  function note(msg='',err=false){message.textContent=msg;message.classList.toggle('err',err);}
  const master=sw(false,'Показывать раздел «Подарки» на сайте');get('giftMainSwitch').append(master);
  function status(box,id,text){get(id).textContent=text;}
  function canDiscard(){return form.hidden||!dirty.changed||window.confirm('В товаре есть несохранённые изменения. Закрыть без сохранения?');}
  function close(){form.hidden=true;form.reset();current=null;photo='';photoJob++;photoBusy=false;dirty={};thumb.replaceChildren();thumb.hidden=true;formMsg.textContent='';}
- function thumbUpdate(){const img=picture(photo);thumb.replaceChildren();if(img)thumb.append(img);thumb.hidden=!img;get('giftPhotoClear').hidden=!img;}
+ function thumbUpdate(){const img=picture(photo);thumb.replaceChildren();if(img){img.alt='Предпросмотр фото товара';thumb.append(img);}thumb.hidden=!img;pickPhoto.textContent=img?'Заменить фото':'Загрузить фото';get('giftPhotoClear').hidden=!img;}
  function open(x=null){if(!canDiscard())return;close();current=x;photo=x?.image||'';get('giftFormHeading').textContent=x?'Редактировать товар':'Новый товар';get('giftName').value=x?.name||'';get('giftDescription').value=x?.description||'';get('giftPoints').value=x?.points??'';form.hidden=false;thumbUpdate();get('giftName').focus();}
  function paint(){
   pane.hidden=!ready;add.disabled=!loaded||busy;
   master.setAttribute('aria-checked',String(config.enabled===true));master.disabled=busy||!ready;
   status(pane,'giftVisibility',config.enabled?'Витрина видна посетителям сайта.':'Витрина скрыта. Товары можно готовить заранее.');
-  const choices=[new Option('Не выделять подарок','')];
+  const choices=[new Option('Без акции','')];
   for(const x of items)choices.push(new Option(x.name+(x.visible?'':' (скрыт)'),x.id));
   feature.replaceChildren(...choices);feature.value=config.featured||'';if(feature.selectedIndex<0)feature.selectedIndex=0;feature.disabled=busy||!loaded;
   list.replaceChildren();if(!loaded||!items.length){list.append(el('p',loaded?'Товаров пока нет. Нажмите «Добавить товар».':'Загружаем товары…','gift-muted'));return;}
@@ -48,14 +48,15 @@ export function mountGiftAdmin(root){
   finally{if(runSession===session){busy=false;get('giftSave').disabled=photoBusy;paint();}}
  }
  master.onclick=()=>{const enabled=!config.enabled;run(()=>saveConfig({enabled,featured:config.featured||''}),enabled?'Витрина включена.':'Витрина скрыта.');};
- feature.onchange=()=>{const featured=feature.value;run(()=>saveConfig({featured,enabled:config.enabled===true}),'Выделенный подарок обновлён.');};
+ feature.onchange=()=>{const featured=feature.value;run(()=>saveConfig({featured,enabled:config.enabled===true}),'Товар для акции обновлён.');};
  add.onclick=()=>open();
  get('giftOpenPage').addEventListener('click',()=>window.open('./gifts.html','_blank','noopener'));
  get('giftCancel').onclick=()=>{if(canDiscard())close();};
  form.oninput=()=>{dirty.changed=true;};
  get('giftPhotoClear').onclick=()=>{photoJob++;photoBusy=false;get('giftSave').disabled=busy;photo='';selectPhoto.value='';dirty.changed=true;thumbUpdate();};
+ pickPhoto.onclick=()=>{if(!busy)selectPhoto.click();};
  selectPhoto.onchange=async()=>{
-  const f=selectPhoto.files[0];if(!f)return;
+  const f=selectPhoto.files[0];if(!f)return;selectPhoto.value='';
   const seq=++photoJob;photoBusy=true;get('giftSave').disabled=true;formMsg.textContent='Обрабатываем фото…';
   try{const data=await jpeg(f);if(seq!==photoJob)return;photo=data;dirty.changed=true;thumbUpdate();formMsg.textContent='Фото готово.';}
   catch(e){if(seq===photoJob)formMsg.textContent=e.message||'Не удалось обработать фото.';}
