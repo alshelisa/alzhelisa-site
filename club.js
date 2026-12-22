@@ -35,6 +35,7 @@ function revealStage(next,focus=false){
  setTimeout(finish,510);
 }
 enter.addEventListener('click',e=>revealStage('login',e.detail===0));
+$('clubBackToEntrance').addEventListener('click',()=>{if(!loginBusy){login.elements.password.value='';loginMsg('');revealStage('entrance')}});
 toggle.addEventListener('click',e=>{if(loginBusy)return;login.elements.password.value='';loginMsg('');applyMsg('');revealStage('application',e.detail===0)});
 back.addEventListener('click',e=>{if(!applyBusy)revealStage('login',e.detail===0)});
 setStage('entrance',true);

@@ -8,17 +8,26 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./club.css?v=4">
+<link rel="stylesheet" href="./club.css?v=5">
 </head>
 <body>
 <header class="club-top"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
 <main class="club-page">
  <h1 class="sr-only">Alzhelisa — Женский клуб</h1>
- <img class="club-hero" src="./club-hero.webp" alt="Alzhelisa — Женский клуб" width="1672" height="941">
+ <picture class="club-picture">
+  <source media="(max-width: 700px)" srcset="./club-mobile-hero.webp">
+  <img class="club-hero" src="./club-hero.webp" alt="Alzhelisa — Женский клуб" width="1672" height="941">
+ </picture>
  <div class="club-content">
   <section class="club-gate" id="clubGate" data-mode="entrance" aria-label="Вход в закрытый женский клуб">
    <div id="clubEntrance" class="club-stage">
+    <div class="club-mobile-intro stage-item">
+     <div class="club-mobile-ornament" aria-hidden="true"><span></span></div>
+     <p class="club-mobile-welcome">Место, где ты можешь<br><span>быть собой</span></p>
+     <p class="club-mobile-invitation">Вход только по приглашениям</p>
+    </div>
     <button class="club-start-button stage-item" style="--i:0" id="clubEnter" type="button" aria-controls="clubLoginStage">Войти в клуб <span aria-hidden="true">→</span></button>
+    <p class="club-mobile-tagline stage-item">Только для тебя</p>
    </div>
    <div id="clubLoginStage" class="club-stage" hidden>
     <form id="clubLogin" class="club-form" autocomplete="on">
@@ -29,6 +38,7 @@
     </form>
     <div class="club-divider stage-item" style="--i:3"></div>
     <button class="club-outline stage-item" style="--i:4" id="clubApplyToggle" type="button" aria-controls="clubApply">Вступить в клуб</button>
+    <button class="club-return club-mobile-back stage-item" style="--i:5" id="clubBackToEntrance" type="button">‹ Назад</button>
    </div>
    <form class="club-form club-stage application" id="clubApply" hidden>
     <label class="stage-item" style="--i:0">Имя<input name="name" type="text" minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ваше имя" required></label>
@@ -51,6 +61,6 @@
 </main>
 <footer>Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=3"></script>
+<script type="module" src="./club.js?v=4"></script>
 </body>
 </html>

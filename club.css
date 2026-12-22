@@ -40,3 +40,40 @@ footer{border-top:1px solid #c98b3c24;text-align:center;padding:15px;color:var(-
 /* Browser autofill, filled, focused and empty states share exactly one muted shade. */
 .club-form input:not([type=checkbox]):autofill{box-shadow:0 0 0 1000px var(--club-field) inset!important;color:#e4d3c0!important;border-color:rgba(212,169,117,.18)!important}
 #clubSignIn{color:#fff0d6;border:2px solid #e9962e;background:radial-gradient(ellipse at 50% 0%,#bb6b22 0%,#814411 45%,#472309 95%);box-shadow:0 0 26px #e995344f,inset 0 1px 3px #ffe1a9,inset 0 -1px 3px #ffc269;position:relative;isolation:isolate;overflow:hidden}
+
+/* The desktop artwork and layout are unchanged. Only the mobile entrance has
+   this portrait composition and its introductory copy. */
+.club-picture{display:block}
+.club-mobile-intro,.club-mobile-tagline,.club-mobile-back{display:none}
+@media(max-width:700px){
+ body{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;background:#180b06}
+ .club-top{flex:none;min-height:50px;padding:10px 12px}
+ .club-top-name{max-width:none;font-size:clamp(7px,2.1vw,10px);letter-spacing:.1em}
+ .club-page{
+  --club-art-height:max(155vw,calc(100vh - 89px));
+  /* The portrait artwork is 1:2. Its wordmark ends at 34% of its height. */
+  --club-logo-end:calc(max(68vw,var(--club-art-height) * .34) - max(0px,(200vw - var(--club-art-height)) * .65));
+  width:100%;margin:0;min-height:var(--club-art-height);flex:1 0 auto;position:relative;isolation:isolate;display:flex;justify-content:center;align-items:flex-start;background:#180b06
+ }
+ .club-picture{position:absolute;inset:0 0 auto;height:var(--club-art-height);z-index:-1;overflow:hidden}
+ .club-hero{width:100%;height:100%;max-height:none;object-fit:cover;object-position:50% 65%;display:block}
+ .club-content{--hero-overlap:0;margin:0 auto;width:min(calc(100% - 32px),350px);padding-top:calc(var(--club-logo-end) + clamp(17px,5vw,25px));padding-bottom:26px;min-height:0}
+ #clubGate[data-mode="entrance"]{padding:0}
+ #clubGate[data-mode="login"],#clubGate[data-mode="application"]{padding:0}
+ .club-mobile-intro,.club-mobile-tagline{display:block;text-align:center}
+ .club-mobile-intro{margin:0 0 14px}
+ .club-mobile-ornament{display:flex;justify-content:center;align-items:center;gap:12px;color:#c58c49;height:10px}
+ .club-mobile-ornament::before,.club-mobile-ornament::after{content:"";height:1px;width:min(17vw,58px);background:#ab743b}
+ .club-mobile-ornament span{display:block;width:6px;height:6px;transform:rotate(45deg);background:#e5b46e}
+ .club-mobile-welcome{font:italic 500 clamp(22px,6.8vw,28px)/1.08 var(--serif);color:#f5cd92;margin:16px 0 13px;text-shadow:0 1px 8px #170805}
+ .club-mobile-welcome span{font-size:1.16em;color:#f7d8a4}
+ .club-mobile-invitation{color:#d7b58d;font-size:clamp(10px,3.2vw,13px);line-height:1.4;margin:0;text-shadow:0 1px 5px #1a0804}
+ #clubGate .club-start-button{width:min(100%,308px);min-height:53px;padding:11px 16px;font-size:clamp(24px,6.2vw,29px)}
+ .club-mobile-tagline{font:italic 500 21px/1.2 var(--serif);color:#e1b779;margin:10px 0 0;text-shadow:0 1px 6px #180904}
+ #clubGate .club-mobile-back{display:block;margin:7px auto 0;color:#dac2a0}
+ #clubGate .club-form input:not([type=checkbox]){font-size:16px}
+ #clubMember{background:#211006e8}
+ footer{flex:none;min-height:39px;padding:10px 12px;line-height:18px;background:#190d08;font-size:11px}
+}
+
+@supports(height:100svh){@media(max-width:700px){.club-page{--club-art-height:max(155vw,calc(100svh - 89px))}}}
