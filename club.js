@@ -9,11 +9,40 @@ const auth=getAuth(memberApp), db=getFirestore(memberApp);
 const $=id=>document.getElementById(id),login=$('clubLogin'),apply=$('clubApply'),toggle=$('clubApplyToggle'),gate=$('clubGate'),member=$('clubMember'),loginBtn=$('clubSignIn');
 const name=apply.elements.name,phone=attachPhoneMask(apply.elements.phone);
 let generation=0,stopProfile=null,loginBusy=false,applyBusy=false;
+const enter=$('clubEnter'),back=$('clubBackToLogin');
+const stages={entrance:$('clubEntrance'),login:$('clubLoginStage'),application:apply};
+let stage='entrance',transitionID=0,transitioning=false;
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setStage(next,animate=true){
+ ++transitionID;transitioning=false;stage=next;
+ for(const [key,node] of Object.entries(stages)){
+  node.hidden=key!==next;node.classList.remove('stage-exit','stage-enter');
+  if(key===next&&animate)node.classList.add('stage-enter');
+ }
+ gate.dataset.mode=next;
+}
+function revealStage(next,focus=false){
+ if(transitioning||stage===next)return;
+ const old=stages[stage],token=++transitionID;transitioning=true;
+ const finish=()=>{
+  if(token!==transitionID)return;
+  setStage(next,true);
+  if(focus&&next==='login')login.elements.login.focus({preventScroll:true});
+  if(focus&&next==='application')name.focus({preventScroll:true});
+ };
+ if(reducedMotion()){finish();return}
+ old.classList.remove('stage-enter');old.classList.add('stage-exit');
+ setTimeout(finish,225);
+}
+enter.addEventListener('click',()=>revealStage('login',true));
+toggle.addEventListener('click',()=>{if(loginBusy)return;login.elements.password.value='';loginMsg('');applyMsg('');revealStage('application',true)});
+back.addEventListener('click',()=>{if(!applyBusy)revealStage('login',true)});
+setStage('entrance',true);
 function msg(el,value,error=false){el.textContent=value;el.classList.toggle('error',error)}
 const loginMsg=(v,e)=>msg($('clubLoginMessage'),v,e),applyMsg=(v,e)=>msg($('clubApplyMessage'),v,e);
 function closeMember(){gate.hidden=false;member.hidden=true;$('clubMemberName').textContent=''}
-function revealMember(data){gate.hidden=true;member.hidden=false;$('clubMemberName').textContent=data.firstName?('Рады вам, '+data.firstName+'!'):'';login.reset();loginMsg('');apply.reset();phone.value='+7';apply.hidden=true;apply.classList.remove('open');toggle.setAttribute('aria-expanded','false')}
-async function rejectAccess(){closeMember();loginMsg('Вход недоступен. Проверьте данные или обратитесь к администратору.',true);try{await signOut(auth)}catch{}}
+function revealMember(data){gate.hidden=true;member.hidden=false;$('clubMemberName').textContent=data.firstName?('Рады вам, '+data.firstName+'!'):'';login.reset();loginMsg('');apply.reset();phone.value='+7';setStage('entrance',false)}
+async function rejectAccess(){closeMember();setStage('login',true);loginMsg('Вход недоступен. Проверьте данные или обратитесь к администратору.',true);try{await signOut(auth)}catch{}}
 async function observe(user){
  const token=++generation;stopProfile?.();stopProfile=null;closeMember();
  if(!user)return;
@@ -29,31 +58,27 @@ async function observe(user){
  }catch{if(token===generation)await rejectAccess()}
 }
 async function init(){
- try{await setPersistence(auth,browserSessionPersistence);onAuthStateChanged(auth,u=>{void observe(u)});loginBtn.disabled=false;toggle.disabled=false}
- catch{loginMsg('Не удалось подключиться. Обновите страницу.',true);toggle.disabled=false}
+ try{await setPersistence(auth,browserSessionPersistence);onAuthStateChanged(auth,u=>{void observe(u)});loginBtn.disabled=false}
+ catch{loginMsg('Не удалось подключиться. Обновите страницу.',true)}
 }
 void init();
 login.addEventListener('submit',async e=>{
- e.preventDefault();if(loginBusy)return;
+ e.preventDefault();if(loginBusy||stage!=='login'||transitioning)return;
  if(!validLogin(login.elements.login.value)){loginMsg('Проверьте логин.',true);return}
- loginBusy=true;loginBtn.disabled=true;loginMsg('Входим…');
+ loginBusy=true;loginBtn.disabled=true;toggle.disabled=true;loginMsg('Входим…');
  try{await signInWithEmailAndPassword(auth,loginEmail(login.elements.login.value),login.elements.password.value);login.elements.password.value=''}
  catch{loginMsg('Не удалось войти. Проверьте логин и пароль или обратитесь к администратору.',true);login.elements.password.value=''}
- finally{loginBusy=false;loginBtn.disabled=false}
+ finally{loginBusy=false;loginBtn.disabled=false;toggle.disabled=false}
 });
-$('clubLogout').addEventListener('click',async()=>{try{await signOut(auth);loginMsg('')}catch{closeMember();loginMsg('Не удалось завершить сеанс. Обновите страницу.',true)}});
-toggle.addEventListener('click',()=>{
- const open=apply.hidden;apply.hidden=!open;apply.classList.toggle('open',open);toggle.setAttribute('aria-expanded',String(open));
- if(open){applyMsg('');if(!matchMedia('(prefers-reduced-motion: reduce)').matches)apply.scrollIntoView({behavior:'smooth',block:'nearest'});else apply.scrollIntoView({block:'nearest'})}
-});
+$('clubLogout').addEventListener('click',async()=>{try{await signOut(auth);setStage('entrance',true);loginMsg('')}catch{closeMember();setStage('login',true);loginMsg('Не удалось завершить сеанс. Обновите страницу.',true)}});
 apply.addEventListener('submit',async e=>{
- e.preventDefault();if(applyBusy)return;
+ e.preventDefault();if(applyBusy||stage!=='application'||transitioning)return;
  if(!validName(name.value)||!validPhone(phone.value)||!apply.elements.consent.checked){applyMsg('Заполните имя, телефон и отметку согласия.',true);return}
  if(apply.elements.website.value)return;
- applyBusy=true;const btn=apply.querySelector('button[type=submit]');btn.disabled=true;applyMsg('Отправляем заявку…');
+ applyBusy=true;const btn=apply.querySelector('button[type=submit]');btn.disabled=true;back.disabled=true;applyMsg('Отправляем заявку…');
  try{
   await addDoc(collection(db,'clubApplications'),{name:name.value.trim(),phone:phone.value,consent:true,status:'new',createdAt:serverTimestamp()});
   apply.reset();phone.value='+7';applyMsg('Заявка отправлена. Алёна свяжется с вами после рассмотрения.');
  }catch{applyMsg('Не удалось отправить заявку. Попробуйте ещё раз.',true)}
- finally{applyBusy=false;btn.disabled=false}
+ finally{applyBusy=false;btn.disabled=false;back.disabled=false}
 });
