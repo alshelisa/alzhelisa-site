@@ -32,11 +32,11 @@ function revealStage(next,focus=false){
  };
  if(reducedMotion()){finish();return}
  old.classList.remove('stage-enter');old.classList.add('stage-exit');
- setTimeout(finish,225);
+ setTimeout(finish,510);
 }
-enter.addEventListener('click',()=>revealStage('login',true));
-toggle.addEventListener('click',()=>{if(loginBusy)return;login.elements.password.value='';loginMsg('');applyMsg('');revealStage('application',true)});
-back.addEventListener('click',()=>{if(!applyBusy)revealStage('login',true)});
+enter.addEventListener('click',e=>revealStage('login',e.detail===0));
+toggle.addEventListener('click',e=>{if(loginBusy)return;login.elements.password.value='';loginMsg('');applyMsg('');revealStage('application',e.detail===0)});
+back.addEventListener('click',e=>{if(!applyBusy)revealStage('login',e.detail===0)});
 setStage('entrance',true);
 function msg(el,value,error=false){el.textContent=value;el.classList.toggle('error',error)}
 const loginMsg=(v,e)=>msg($('clubLoginMessage'),v,e),applyMsg=(v,e)=>msg($('clubApplyMessage'),v,e);
