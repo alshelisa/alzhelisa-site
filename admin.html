@@ -183,7 +183,21 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
    <button id="giftsTab" type="button" aria-controls="giftsPanel" aria-pressed="false">Подарки</button>
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
+   <button id="appearanceTab" type="button" aria-controls="appearancePanel" aria-pressed="false">Оформление</button>
   </nav>
+  <style>
+#appearancePanel{border:1px solid var(--line);background:linear-gradient(145deg,#21150d,#190e08 72%);padding:22px;border-radius:19px;margin-top:20px}
+#appearancePanel .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;margin-bottom:17px}#appearancePanel h2{margin:0;color:var(--gold);font:600 32px 'Cormorant Garamond',Georgia,serif}#appearancePanel .intro{font-size:13px;color:var(--muted);margin:5px 0 0;line-height:1.5}.running{border:1px solid var(--line);border-radius:30px;padding:7px 11px;font-size:12px;white-space:nowrap;color:var(--muted)}.running b{color:var(--text);font-weight:500}
+.themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border:0;padding:0;margin:0}.theme{position:relative;display:block;cursor:pointer;padding:9px;border:1px solid var(--line);border-radius:14px;background:#1b100a;overflow:hidden;font-size:13px}.theme:has(:checked){border-color:#e4ad60;box-shadow:0 0 0 1px #e4ad6033;background:#2b1b10}.theme:focus-within{outline:2px solid var(--gold);outline-offset:2px}.tile-preview{display:block;width:100%;aspect-ratio:1.54;object-fit:cover;object-position:top;border-radius:8px;background:#190c05}.theme-meta{display:flex;align-items:flex-start;gap:10px;padding:11px 5px 5px}.theme-meta input{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:#e3ae66}.theme-meta b{display:block;color:var(--text);font-size:15px;font-weight:600;margin:0 0 4px}.theme-meta small{font-size:12px;color:var(--muted);line-height:1.4;display:block}.save-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:13px;margin-top:18px;padding-top:15px;border-top:1px solid #7d59383f}.save-row span{font-size:12px;color:var(--muted);line-height:1.45}.save-row button{font-size:14px;font-weight:600;background:linear-gradient(180deg,#68421f,#422710)}.save-row button:disabled{cursor:default}
+@media(max-width:620px){#appearancePanel{padding:15px} .themes{grid-template-columns:1fr} .save-row button{width:100%}}
+#appearancePanel .theme:has(:disabled){cursor:default}#appearancePanel .theme:has(:disabled) input{opacity:.65}#appearanceMsg:not(:empty){width:100%}#appearancePanel .winter-preview{position:relative;overflow:hidden;border-radius:8px}#appearancePanel .winter-preview img{position:absolute;left:0;top:0;width:100%;height:auto}#appearancePanel .winter-preview .overlay{height:auto}</style><section id="appearancePanel" class="hidden" aria-labelledby="appearanceTitle">
+<div class="head"><div><h2 id="appearanceTitle">Оформление главной</h2><p class="intro">Выберите, как главная страница будет выглядеть для посетителей.</p></div><span class="running">Сейчас на сайте: <b id="appearanceCurrent">Загрузка…</b></span></div>
+<form id="appearanceForm"><fieldset class="themes" disabled aria-label="Тема оформления">
+<label class="theme"><img class="tile-preview" src="background.jpg" alt=""><span class="theme-meta"><input type="radio" name="theme" value="plain" checked><span><b>Обычное</b><small>Фирменное оформление без новогоднего декора.</small></span></span></label>
+<label class="theme"><span class="tile-preview winter-preview"><img src="background.jpg" alt=""><img class="overlay" src="winter-hero.svg" alt=""></span><span class="theme-meta"><input type="radio" name="theme" value="winter"><span><b>Тихая зима</b><small>Еловые ветки, гирлянда, снег и шапки на кнопках.</small></span></span></label>
+</fieldset>
+<div class="save-row"><span>После сохранения оформление изменится на ПК и телефоне.</span><button type="submit" id="saveTheme" disabled>Сохранить</button></div>
+<p class="msg" id="appearanceMsg" role="status" aria-live="polite"></p></form></section>
   <section id="giftsPanel" class="hidden" aria-labelledby="giftsHeading">
    <style>
    #giftsPanel [hidden]{display:none!important}
@@ -480,11 +494,12 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','gifts','about','contacts']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','gifts','about','contacts','appearance']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services'};
 let activeAdminGroup='studio',activeAdminSection='bookings';
 const gifts=mountGiftAdmin($('giftsPanel'));
+const appearance=appearanceEditor();
 const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):next());
 function showSection(section) {
   const group=adminGroups.editor.includes(section)?'editor':'studio';
@@ -501,6 +516,7 @@ function showSection(section) {
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
+  if(section==='appearance')appearance.start();
   clients.sections(section==='clients');finance.show(section==='finance');
 }
 for(const group of Object.keys(adminGroups))$(group+'Group').addEventListener('click',()=>{
@@ -587,7 +603,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>leavePanel(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();reviews.clear();gifts.clear();
+  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -605,6 +621,41 @@ onAuthStateChanged(auth, user => {
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
   }
 });
+
+function appearanceEditor(){
+ const form=$('appearanceForm'), choices=form.querySelector('fieldset'), save=$('saveTheme'), status=$('appearanceMsg'), current=$('appearanceCurrent');
+ const ref=doc(db,'settings','appearance'), labels={plain:'Обычное',winter:'Тихая зима'};
+ let stop=null, live=null, ready=false, saving=false, generation=0;
+ const selected=()=>form.elements.theme.value;
+ function select(value){form.elements.theme.value=value}
+ function render(){choices.disabled=!ready||saving;save.disabled=!ready||saving||live===selected();current.textContent=live===null?(ready?'Обычное':'—'):labels[live];}
+ function start(){
+  if(stop)return;
+  const token=++generation;status.textContent='Загружаем оформление…';render();
+  stop=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
+   if(token!==generation||snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return;
+   const next=snapshot.data()?.theme==='winter'?'winter':'plain';
+   if(live===null||selected()===live)select(next);
+   live=next;
+   if(!ready){ready=true;status.textContent='';}
+   render();
+  },()=>{
+   if(token!==generation)return;
+   stop=null;ready=false;status.textContent='Не удалось загрузить тему. Откройте раздел снова.';render();
+  });
+ }
+ form.addEventListener('change',()=>{status.textContent='';render()});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(save.disabled||!ready||saving)return;
+  const next=selected(), token=generation;
+  if(!Object.hasOwn(labels,next))return;
+  saving=true;status.textContent='Сохраняем оформление…';render();
+  try{await setDoc(ref,{theme:next});if(token===generation){live=next;status.textContent='Сохранено. Оформление на сайте обновлено.';}}
+  catch{if(token===generation)status.textContent='Не удалось сохранить оформление. Проверьте соединение и повторите.';}
+  finally{if(token===generation){saving=false;render();}}
+ });
+ return {start,clear(){generation++;stop?.();stop=null;live=null;ready=false;saving=false;select('plain');status.textContent='';render();}};
+}
 
 function showGlobal(text, isErr) {
   $('gMsg').textContent = text;
