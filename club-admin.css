@@ -12,3 +12,15 @@
 #clubPanel .club-admin-filter{width:min(100%,255px)}
 #clubPanel .club-admin-link{font-size:14px;border:1px solid var(--line);border-radius:50px;padding:8px 16px;color:var(--text,#f3e4cf);text-decoration:none;display:inline-flex}
 @media(max-width:650px){#clubPanel .club-admin-grid{grid-template-columns:1fr}#clubPanel .club-admin-tools{width:100%}#clubPanel .club-admin-actions{gap:8px}}
+
+/* Separate salon and club workspaces; retain the existing admin navigation style. */
+#adminView .admin-workspaces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}
+#adminView .admin-workspaces button{border-radius:14px;min-height:51px;min-width:0;padding:11px 14px;background:transparent;border-color:var(--line);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500}
+#adminView .admin-workspaces button[aria-pressed="true"]{background:linear-gradient(130deg,#3f2915,#302015);border-color:var(--gold);color:var(--gold);font-weight:600}
+#adminView .admin-workspaces #clubWorkspace{background:linear-gradient(135deg,#271315,#1e100c)}
+#adminView .admin-workspaces #clubWorkspace[aria-pressed="true"]{background:linear-gradient(135deg,#552631,#32161c);border-color:var(--gold);box-shadow:inset 0 0 20px #a84b5420}
+#adminView .admin-workspaces button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#adminView #salonNav[hidden],#adminView #clubSubnav[hidden]{display:none!important}
+#adminView #clubSubnav{padding-top:0}
+#clubPanel .club-admin-phone{color:var(--muted);font-size:13px;font-weight:inherit;text-decoration:none}
+@media(max-width:700px){#adminView .admin-workspaces{gap:8px;margin-bottom:13px}#adminView .admin-workspaces button{min-height:46px;padding:9px 6px;font-size:clamp(12px,3.4vw,16px);flex-wrap:wrap}#adminView #clubSubnav{grid-template-columns:repeat(2,minmax(0,1fr))}}

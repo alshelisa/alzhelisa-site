@@ -10,7 +10,8 @@ const allowed=()=>adminAuth.currentUser?.email===ADMIN;
 const dateText=t=>t?.toDate?new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Yekaterinburg'}).format(t.toDate()):'';
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 const button=(label,onClick,cls='ghost')=>{const b=el('button',label,cls);b.type='button';b.addEventListener('click',onClick);return b};
-export function mountClubAdmin(host,badge){
+export function mountClubAdmin(host,badge,workspaceBadge=null){
+ const setBadge=n=>{for(const item of [badge,workspaceBadge])if(item){item.textContent=String(n);item.classList.toggle('hidden',!n)}};
  const $=id=>host.querySelector('#'+id),form=$('clubMemberForm'),save=$('clubSaveMember'),add=$('clubAddMember');
  const fields=form.elements;
  const appList=$('clubApplicationsList'),memberList=$('clubMembersList');
@@ -45,7 +46,7 @@ export function mountClubAdmin(host,badge){
   appList.replaceChildren(...shown.map(a=>{
    const row=el('div',null,'club-admin-row'),info=el('div'),actions=el('div',null,'club-admin-actions');
    info.append(el('span',({new:'Новая',approved:'Одобрена',rejected:'Отклонена'})[a.status]||'—','club-admin-status'),el('h4',a.name));
-   const p=el('p'),tel=el('a',a.phone);if(/^\+7-\d{3}-\d{3}-\d{2}-\d{2}$/.test(a.phone))tel.href='tel:'+a.phone.replace(/-/g,'');p.append(tel,document.createTextNode(' · '+dateText(a.createdAt)));info.append(p);
+   const p=el('p',null,'client-sub');p.append(el('span',a.phone,'club-admin-phone'),document.createTextNode(' · '+dateText(a.createdAt)));info.append(p);
    if(a.status==='new'){
     actions.append(button('Пригласить',()=>openForm(null,a),''),button('Отклонить',()=>void moderate(a)));
    }
@@ -120,12 +121,12 @@ export function mountClubAdmin(host,badge){
   if(!allowed()||stopA||stopM)return;
   const token=++epoch;appReady=false;memberReady=false;appError=false;memberError=false;renderApplications();renderMembers();
   stopA=onSnapshot(collection(db,'clubApplications'),{includeMetadataChanges:true},s=>{
-   if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;applications=s.docs.map(d=>({id:d.id,...d.data()}));appReady=true;const n=applications.filter(x=>x.status==='new').length;badge.textContent=String(n);badge.classList.toggle('hidden',!n);renderApplications();
+   if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;applications=s.docs.map(d=>({id:d.id,...d.data()}));appReady=true;const n=applications.filter(x=>x.status==='new').length;setBadge(n);renderApplications();
   },()=>{if(token===epoch){appReady=false;appError=true;renderApplications()}});
   stopM=onSnapshot(collection(db,'clubMembers'),{includeMetadataChanges:true},s=>{
    if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;members=s.docs.map(d=>({id:d.id,...d.data()}));memberReady=true;renderMembers();
   },()=>{if(token===epoch){memberReady=false;memberError=true;renderMembers()}});
  }
- function clear(){epoch++;stopA?.();stopM?.();stopA=null;stopM=null;applications=[];members=[];appReady=false;memberReady=false;appError=false;memberError=false;badge.classList.add('hidden');badge.textContent='0';release();appList.replaceChildren();memberList.replaceChildren();status('')}
+ function clear(){epoch++;stopA?.();stopM?.();stopA=null;stopM=null;applications=[];members=[];appReady=false;memberReady=false;appError=false;memberError=false;setBadge(0);release();appList.replaceChildren();memberList.replaceChildren();status('')}
  return{start,clear,requestLeave};
 }
