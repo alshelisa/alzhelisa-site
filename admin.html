@@ -140,6 +140,26 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 @media(max-width:540px){.client-dialog .client-name-fields{grid-template-columns:1fr}}
 </style>
 <link rel="stylesheet" href="./course.css">
+<style>
+html[data-admin-theme="winter"]{--season-art:url("./admin-polar-night.webp");--season-light:#4db8a1;--season-border:#628c79}
+html[data-admin-theme="crystal"]{--season-art:url("./admin-crystal-forest.webp");--season-light:#d8e7ef;--season-border:#a49b86}
+html[data-admin-theme="palace"]{--season-art:url("./admin-christmas-palace.webp");--season-light:#d6a05c;--season-border:#a87340}
+html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #adminView>.top{
+ background:linear-gradient(90deg,#23160d 0%,#23160da3 32%,#23160d28 100%) right top/245px 100% no-repeat,var(--season-art) right top/245px auto no-repeat,#23160d;
+ border:1px solid var(--season-border);border-radius:18px;padding:16px 18px;box-shadow:0 5px 20px #0003,inset 0 0 18px color-mix(in srgb,var(--season-light) 10%,transparent);
+}
+html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #adminView>.top .admin-top-links :is(a,button){background:#21150deb}
+html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #adminView>.admin-primary{border-bottom-color:var(--season-border)}
+html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #dailySummary{
+ background:linear-gradient(0deg,#24170e 0%,transparent 40%) right top/245px 213px no-repeat,linear-gradient(90deg,#24170e 0%,#24170ec0 32%,#24170e48 100%) right top/245px 213px no-repeat,var(--season-art) right top/245px auto no-repeat,#24170e;
+ border-color:var(--season-border);
+}
+html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #dailySummary .daily-close{background:#24170ee6}
+@media(max-width:520px){
+ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #adminView>.top{padding:12px;background-size:170px 100%,170px auto}
+ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #dailySummary{background-size:170px 148px,170px 148px,170px auto}
+}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -191,12 +211,14 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border:0;padding:0;margin:0}.theme{position:relative;display:block;cursor:pointer;padding:9px;border:1px solid var(--line);border-radius:14px;background:#1b100a;overflow:hidden;font-size:13px}.theme:has(:checked){border-color:#e4ad60;box-shadow:0 0 0 1px #e4ad6033;background:#2b1b10}.theme:focus-within{outline:2px solid var(--gold);outline-offset:2px}.tile-preview{display:block;width:100%;aspect-ratio:1.54;object-fit:cover;object-position:top;border-radius:8px;background:#190c05}.theme-meta{display:flex;align-items:flex-start;gap:10px;padding:11px 5px 5px}.theme-meta input{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:#e3ae66}.theme-meta b{display:block;color:var(--text);font-size:15px;font-weight:600;margin:0 0 4px}.theme-meta small{font-size:12px;color:var(--muted);line-height:1.4;display:block}.save-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:13px;margin-top:18px;padding-top:15px;border-top:1px solid #7d59383f}.save-row span{font-size:12px;color:var(--muted);line-height:1.45}.save-row button{font-size:14px;font-weight:600;background:linear-gradient(180deg,#68421f,#422710)}.save-row button:disabled{cursor:default}
 @media(max-width:620px){#appearancePanel{padding:15px} .themes{grid-template-columns:1fr} .save-row button{width:100%}}
 #appearancePanel .theme:has(:disabled){cursor:default}#appearancePanel .theme:has(:disabled) input{opacity:.65}#appearanceMsg:not(:empty){width:100%}#appearancePanel .winter-preview{position:relative;overflow:hidden;border-radius:8px}#appearancePanel .winter-preview img{position:absolute;left:0;top:0;width:100%;height:auto}#appearancePanel .winter-preview .overlay{height:auto}</style><section id="appearancePanel" class="hidden" aria-labelledby="appearanceTitle">
-<div class="head"><div><h2 id="appearanceTitle">Оформление главной</h2><p class="intro">Выберите, как главная страница будет выглядеть для посетителей.</p></div><span class="running">Сейчас на сайте: <b id="appearanceCurrent">Загрузка…</b></span></div>
+<div class="head"><div><h2 id="appearanceTitle">Оформление главной</h2><p class="intro">Выберите, как главная страница будет выглядеть для посетителей.</p></div><span class="running">Сейчас активно: <b id="appearanceCurrent">Загрузка…</b></span></div>
 <form id="appearanceForm"><fieldset class="themes" disabled aria-label="Тема оформления">
 <label class="theme"><img class="tile-preview" src="background.jpg" alt=""><span class="theme-meta"><input type="radio" name="theme" value="plain" checked><span><b>Обычное</b><small>Фирменное оформление без новогоднего декора.</small></span></span></label>
 <label class="theme"><img class="tile-preview" src="polar-night.webp" alt="Превью темы Полярная ночь"><span class="theme-meta"><input type="radio" name="theme" value="winter"><span><b>Полярная ночь</b><small>Северное сияние, снежный лес, фонарики и снежные шапки на кнопках.</small></span></span></label>
+<label class="theme"><img class="tile-preview" src="crystal-forest.webp" alt="Превью темы Хрустальный лес"><span class="theme-meta"><input type="radio" name="theme" value="crystal"><span><b>Хрустальный лес</b><small>Заснеженные ветки, хрустальные сосульки и белоснежные сугробы.</small></span></span></label>
+<label class="theme"><img class="tile-preview" src="christmas-palace.webp" alt="Превью темы Рождественский дворец"><span class="theme-meta"><input type="radio" name="theme" value="palace"><span><b>Рождественский дворец</b><small>Бархатные банты, золотые игрушки, подарки и снежные веточки.</small></span></span></label>
 </fieldset>
-<div class="save-row"><span>После сохранения оформление изменится на ПК и телефоне.</span><button type="submit" id="saveTheme" disabled>Сохранить</button></div>
+<div class="save-row"><span>После сохранения оформление изменится на сайте и в админке на ПК и телефоне.</span><button type="submit" id="saveTheme" disabled>Сохранить</button></div>
 <p class="msg" id="appearanceMsg" role="status" aria-live="polite"></p></form></section>
   <section id="giftsPanel" class="hidden" aria-labelledby="giftsHeading">
    <style>
@@ -614,7 +636,7 @@ onAuthStateChanged(auth, user => {
     lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    certificateDenominations.start();reviews.start();gifts.start();
+    certificateDenominations.start();reviews.start();gifts.start();appearance.start();
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
@@ -624,19 +646,20 @@ onAuthStateChanged(auth, user => {
 
 function appearanceEditor(){
  const form=$('appearanceForm'), choices=form.querySelector('fieldset'), save=$('saveTheme'), status=$('appearanceMsg'), current=$('appearanceCurrent');
- const ref=doc(db,'settings','appearance'), labels={plain:'Обычное',winter:'Полярная ночь'};
+ const ref=doc(db,'settings','appearance'), labels={plain:'Обычное',winter:'Полярная ночь',crystal:'Хрустальный лес',palace:'Рождественский дворец'};
  let stop=null, live=null, ready=false, saving=false, generation=0;
  const selected=()=>form.elements.theme.value;
  function select(value){form.elements.theme.value=value}
+ function applyTheme(value){document.documentElement.dataset.adminTheme=value;}
  function render(){choices.disabled=!ready||saving;save.disabled=!ready||saving||live===selected();current.textContent=live===null?(ready?'Обычное':'—'):labels[live];}
  function start(){
   if(stop)return;
   const token=++generation;status.textContent='Загружаем оформление…';render();
   stop=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
    if(token!==generation||snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return;
-   const next=snapshot.data()?.theme==='winter'?'winter':'plain';
+   const proposed=snapshot.data()?.theme,next=Object.hasOwn(labels,proposed)?proposed:'plain';
    if(live===null||selected()===live)select(next);
-   live=next;
+   live=next;applyTheme(next);
    if(!ready){ready=true;status.textContent='';}
    render();
   },()=>{
@@ -650,11 +673,11 @@ function appearanceEditor(){
   const next=selected(), token=generation;
   if(!Object.hasOwn(labels,next))return;
   saving=true;status.textContent='Сохраняем оформление…';render();
-  try{await setDoc(ref,{theme:next});if(token===generation){live=next;status.textContent='Сохранено. Оформление на сайте обновлено.';}}
+  try{await setDoc(ref,{theme:next});if(token===generation){live=next;applyTheme(next);status.textContent='Сохранено. Оформление сайта и админки обновлено.';}}
   catch{if(token===generation)status.textContent='Не удалось сохранить оформление. Проверьте соединение и повторите.';}
   finally{if(token===generation){saving=false;render();}}
  });
- return {start,clear(){generation++;stop?.();stop=null;live=null;ready=false;saving=false;select('plain');status.textContent='';render();}};
+ return {start,clear(){generation++;stop?.();stop=null;live=null;ready=false;saving=false;select('plain');applyTheme('plain');status.textContent='';render();}};
 }
 
 function showGlobal(text, isErr) {
