@@ -194,7 +194,7 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 <div class="head"><div><h2 id="appearanceTitle">Оформление главной</h2><p class="intro">Выберите, как главная страница будет выглядеть для посетителей.</p></div><span class="running">Сейчас на сайте: <b id="appearanceCurrent">Загрузка…</b></span></div>
 <form id="appearanceForm"><fieldset class="themes" disabled aria-label="Тема оформления">
 <label class="theme"><img class="tile-preview" src="background.jpg" alt=""><span class="theme-meta"><input type="radio" name="theme" value="plain" checked><span><b>Обычное</b><small>Фирменное оформление без новогоднего декора.</small></span></span></label>
-<label class="theme"><span class="tile-preview winter-preview"><img src="background.jpg" alt=""><img class="overlay" src="winter-hero.svg" alt=""></span><span class="theme-meta"><input type="radio" name="theme" value="winter"><span><b>Тихая зима</b><small>Еловые ветки, гирлянда, снег и шапки на кнопках.</small></span></span></label>
+<label class="theme"><img class="tile-preview" src="polar-night.webp" alt="Превью темы Полярная ночь"><span class="theme-meta"><input type="radio" name="theme" value="winter"><span><b>Полярная ночь</b><small>Северное сияние, снежный лес, фонарики и снежные шапки на кнопках.</small></span></span></label>
 </fieldset>
 <div class="save-row"><span>После сохранения оформление изменится на ПК и телефоне.</span><button type="submit" id="saveTheme" disabled>Сохранить</button></div>
 <p class="msg" id="appearanceMsg" role="status" aria-live="polite"></p></form></section>
@@ -624,7 +624,7 @@ onAuthStateChanged(auth, user => {
 
 function appearanceEditor(){
  const form=$('appearanceForm'), choices=form.querySelector('fieldset'), save=$('saveTheme'), status=$('appearanceMsg'), current=$('appearanceCurrent');
- const ref=doc(db,'settings','appearance'), labels={plain:'Обычное',winter:'Тихая зима'};
+ const ref=doc(db,'settings','appearance'), labels={plain:'Обычное',winter:'Полярная ночь'};
  let stop=null, live=null, ready=false, saving=false, generation=0;
  const selected=()=>form.elements.theme.value;
  function select(value){form.elements.theme.value=value}
