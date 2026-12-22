@@ -1,0 +1,14 @@
+#clubPanel[hidden],#clubPanel [hidden]{display:none!important}
+#clubPanel .club-admin-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+#clubPanel .club-admin-tools,#clubPanel .club-admin-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+#clubPanel .club-admin-subtitle{font:500 26px/1.2 'Cormorant Garamond',Georgia,serif;color:var(--gold);margin:0 0 12px}
+#clubPanel .club-admin-muted{color:var(--muted);font-size:13px;line-height:1.4}
+#clubPanel .club-admin-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#clubPanel .club-admin-grid label{min-width:0}#clubPanel .club-admin-grid input{width:100%}
+#clubPanel .club-admin-row{border-top:1px solid var(--line);padding:13px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#clubPanel .club-admin-row h4{color:var(--gold);margin:0 0 3px;font-weight:600;font-size:15px;overflow-wrap:anywhere}#clubPanel .club-admin-row p{margin:4px 0;color:var(--muted);font-size:13px}
+#clubPanel .club-admin-status{border:1px solid var(--line);border-radius:20px;padding:4px 9px;color:var(--gold);font-size:11px;display:inline-block;margin-bottom:4px}
+#clubPanel .club-admin-actions button{font-size:13px}#clubPanel .club-admin-edit{display:grid;gap:12px}
+#clubPanel .club-admin-filter{width:min(100%,255px)}
+#clubPanel .club-admin-link{font-size:14px;border:1px solid var(--line);border-radius:50px;padding:8px 16px;color:var(--text,#f3e4cf);text-decoration:none;display:inline-flex}
+@media(max-width:650px){#clubPanel .club-admin-grid{grid-template-columns:1fr}#clubPanel .club-admin-tools{width:100%}#clubPanel .club-admin-actions{gap:8px}}

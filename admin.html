@@ -160,6 +160,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
  html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-theme="palace"]) #dailySummary{background-size:170px 148px,170px 148px,170px auto}
 }
 </style>
+<link rel="stylesheet" href="./club-admin.css?v=1">
 </head>
 <body>
 <div class="wrap">
@@ -195,6 +196,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
    <button id="reviewsTab" type="button" aria-controls="reviewsPanel" aria-pressed="false">Отзывы <span id="reviewsCount" class="badge new hidden">0</span></button>
+   <button id="clubTab" type="button" aria-controls="clubPanel" aria-pressed="false">Женский клуб <span id="clubCount" class="badge new hidden">0</span></button>
    <button id="financeTab" type="button" aria-controls="financePanel" aria-pressed="false">Финансы</button>
   </nav>
   <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
@@ -397,6 +399,26 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <div id="clientContent"></div>
    <div id="clientEditor"></div>
   </section>
+  <section id="clubPanel" class="hidden" aria-labelledby="clubHeading">
+   <div class="top club-admin-heading"><h2 class="section-title" id="clubHeading">Женский клуб</h2><div class="club-admin-tools"><a class="club-admin-link" href="./club.html" target="_blank" rel="noopener">Открыть клуб ↗</a><button id="clubAddMember" type="button">+ Создать участницу</button></div></div>
+   <p id="clubAdminMessage" role="status" aria-live="polite" class="msg"></p>
+   <form class="box club-admin-edit" id="clubMemberForm" hidden autocomplete="off">
+    <h3 class="club-admin-subtitle" id="clubFormTitle">Создать участницу</h3>
+    <p class="club-admin-muted" id="clubApplicationContext" hidden></p>
+    <div class="club-admin-grid">
+     <label>Фамилия<input name="lastName" required minlength="2" maxlength="60"></label>
+     <label>Имя<input name="firstName" required minlength="2" maxlength="60"></label>
+     <label>Отчество<input name="middleName" maxlength="60"></label>
+     <label>Логин<input name="login" required minlength="3" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Латиница, цифры, . _ -"></label>
+     <label id="clubPasswordLabel">Пароль<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password"></label>
+    </div>
+    <p class="club-admin-muted" id="clubPasswordHint">Алёна назначает логин и пароль самостоятельно. Пароль не сохраняется в карточке, передайте его участнице лично.</p>
+    <p id="clubFormMessage" role="status" aria-live="polite" class="msg"></p>
+    <div class="club-admin-actions"><button id="clubSaveMember" type="submit">Создать участницу</button><button id="clubCancelMember" class="ghost" type="button">Отмена</button></div>
+   </form>
+   <div class="box"><div class="club-admin-heading"><h3 class="club-admin-subtitle">Заявки в клуб</h3><select id="clubAppFilter" class="club-admin-filter" aria-label="Фильтр заявок"><option value="new">Новые</option><option value="approved">Одобренные</option><option value="rejected">Отклонённые</option><option value="all">Все заявки</option></select></div><div id="clubApplicationsList"></div></div>
+   <div class="box"><div class="club-admin-heading"><h3 class="club-admin-subtitle">Участницы</h3><input id="clubMemberSearch" class="club-admin-filter" placeholder="Поиск по ФИО или логину" aria-label="Поиск участниц"></div><div id="clubMembersList"></div></div>
+  </section>
   <section id="financePanel" class="hidden" aria-labelledby="financeHeading">
    <div class="finance-subnav"><span aria-current="page">Поступления</span></div>
    <h2 id="financeHeading" class="section-title finance-title">Поступления</h2>
@@ -490,6 +512,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 </dialog>
 
 <script type="module">
+import {mountClubAdmin} from './club-admin.js?v=1';
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
@@ -516,13 +539,14 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','gifts','about','contacts','appearance']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','club','finance'],editor:['services','denominations','gifts','about','contacts','appearance']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services'};
 let activeAdminGroup='studio',activeAdminSection='bookings';
 const gifts=mountGiftAdmin($('giftsPanel'));
+const club=mountClubAdmin($('clubPanel'),$('clubCount'));
 const appearance=appearanceEditor();
-const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):next());
+const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):activeAdminSection==='club'?club.requestLeave(next):next());
 function showSection(section) {
   const group=adminGroups.editor.includes(section)?'editor':'studio';
   activeAdminGroup=group;activeAdminSection=section;
@@ -539,6 +563,7 @@ function showSection(section) {
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
   if(section==='appearance')appearance.start();
+  if(section==='club')club.start();
   clients.sections(section==='clients');finance.show(section==='finance');
 }
 for(const group of Object.keys(adminGroups))$(group+'Group').addEventListener('click',()=>{
@@ -625,7 +650,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>leavePanel(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();
+  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();club.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -636,7 +661,7 @@ onAuthStateChanged(auth, user => {
     lastAdminSection.editor='services';
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
-    certificateDenominations.start();reviews.start();gifts.start();appearance.start();
+    certificateDenominations.start();reviews.start();gifts.start();appearance.start();club.start();
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
