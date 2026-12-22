@@ -43,11 +43,10 @@
    <form class="club-form club-stage application" id="clubApply" hidden>
     <label class="stage-item" style="--i:0">Имя<input name="name" type="text" minlength="2" maxlength="60" autocomplete="given-name" placeholder="Ваше имя" required></label>
     <label class="stage-item" style="--i:1">Телефон<input name="phone" type="tel" autocomplete="tel" required aria-describedby="clubPhoneHint"><small id="clubPhoneHint" class="sr-only">Номер телефона в формате +7-XXX-XXX-XX-XX</small></label>
-    <label class="consent stage-item" style="--i:2"><input type="checkbox" name="consent" required><span>Согласна на обработку имени и телефона для рассмотрения заявки и связи со мной.</span></label>
     <input name="website" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button class="club-primary stage-item" style="--i:3" type="submit">Подать заявку</button>
+    <button class="club-primary stage-item" style="--i:2" type="submit">Подать заявку</button>
     <p class="club-message" id="clubApplyMessage" role="status" aria-live="polite"></p>
-    <button class="club-return stage-item" style="--i:4" id="clubBackToLogin" type="button">‹ Назад ко входу</button>
+    <button class="club-return stage-item" style="--i:3" id="clubBackToLogin" type="button">‹ Назад ко входу</button>
    </form>
   </section>
   <section id="clubMember" class="club-gate" aria-labelledby="clubWelcome" hidden>
@@ -61,6 +60,6 @@
 </main>
 <footer>Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=4"></script>
+<script type="module" src="./club.js?v=5"></script>
 </body>
 </html>

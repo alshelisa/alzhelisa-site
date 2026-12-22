@@ -74,11 +74,11 @@ login.addEventListener('submit',async e=>{
 $('clubLogout').addEventListener('click',async()=>{try{await signOut(auth);setStage('entrance',true);loginMsg('')}catch{closeMember();setStage('login',true);loginMsg('Не удалось завершить сеанс. Обновите страницу.',true)}});
 apply.addEventListener('submit',async e=>{
  e.preventDefault();if(applyBusy||stage!=='application'||transitioning)return;
- if(!validName(name.value)||!validPhone(phone.value)||!apply.elements.consent.checked){applyMsg('Заполните имя, телефон и отметку согласия.',true);return}
+ if(!validName(name.value)||!validPhone(phone.value)){applyMsg('Заполните имя и телефон.',true);return}
  if(apply.elements.website.value)return;
  applyBusy=true;const btn=apply.querySelector('button[type=submit]');btn.disabled=true;back.disabled=true;applyMsg('Отправляем заявку…');
  try{
-  await addDoc(collection(db,'clubApplications'),{name:name.value.trim(),phone:phone.value,consent:true,status:'new',createdAt:serverTimestamp()});
+  await addDoc(collection(db,'clubApplications'),{name:name.value.trim(),phone:phone.value,status:'new',createdAt:serverTimestamp()});
   apply.reset();phone.value='+7';applyMsg('Заявка отправлена. Алёна свяжется с вами после рассмотрения.');
  }catch{applyMsg('Не удалось отправить заявку. Попробуйте ещё раз.',true)}
  finally{applyBusy=false;btn.disabled=false;back.disabled=false}
