@@ -239,7 +239,19 @@ body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:
 .club-event-detail{max-width:780px}.club-event-detail-photos{display:grid;gap:12px;margin:12px 0}.club-event-detail-photos:empty{display:none}.club-event-detail-photos img{width:100%;max-height:56dvh;object-fit:contain;background:#160804;border-radius:11px}
 .club-event-detail-text{font:500 clamp(22px,2vw,27px)/1.4 var(--serif);white-space:pre-wrap;overflow-wrap:anywhere;color:#f0d2a8;margin:12px 0}
 .club-event-photo-preview{display:flex;gap:8px;flex-wrap:wrap}.club-event-photo-preview:empty{display:none}.club-event-preview-item{position:relative;width:100px;height:72px;border:1px solid #a77a41;border-radius:8px;overflow:hidden}.club-event-preview-item img{width:100%;height:100%;object-fit:cover}.club-event-preview-item button{position:absolute;top:2px;right:2px;background:#211007d9!important;font-size:20px!important}
-.club-event-photo-label input{padding:7px}
+/* Use the club palette for the native photo picker without changing file selection. */
+.club-event-photo-label{min-width:0}
+.club-event-photo-label input[type="file"]{min-width:0;padding:7px;cursor:pointer}
+.club-event-photo-label input[type="file"]::-webkit-file-upload-button{
+ -webkit-appearance:none;appearance:none;cursor:pointer;
+ border:1px solid #c9944c;border-radius:22px;background:#2b1207;color:#f3c987;
+ padding:8px 12px;margin:0 10px 0 0;font:500 14px/1.25 var(--sans)
+}
+.club-event-photo-label input[type="file"]::file-selector-button{
+ appearance:none;cursor:pointer;
+ border:1px solid #c9944c;border-radius:22px;background:#2b1207;color:#f3c987;
+ padding:8px 12px;margin:0 10px 0 0;font:500 14px/1.25 var(--sans)
+}
 @media(max-width:800px){
  [data-club-page="events"].club-dash-section{padding:4px 4px 12px}
  .club-event-card{display:flex;flex-direction:column;gap:10px;padding:12px 0 15px}
