@@ -2,6 +2,7 @@ import { app } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {mountClubChat} from './club-chat.js';
 import {mountClubVideos} from './club-videos.js?v=2';
 import { attachPhoneMask, validPhone } from './phone.js';
 import { loginEmail, loginRouteId, validLogin, validName, activeMember, clubRole, clubRoleLabels, clubCanEdit, clubCanManage } from './club-model.js?v=4';
@@ -51,11 +52,12 @@ const privatePages=[...member.querySelectorAll('[data-club-page]')];
 const navLinks=[...member.querySelectorAll('[data-club-nav]')];
 let memberVerified=false;
 const videos=mountClubVideos({db,root:member});
+const chat=mountClubChat({db,root:member});
 function requestedPage(){const key=location.hash.slice(1);return Object.hasOwn(pageTitles,key)?key:'home'}
 function renderMemberPage(scroll=false){
  if(!memberVerified||member.hidden)return;
  const key=requestedPage();
- videos.setVisible(key==='videos');
+ videos.setVisible(key==='videos');chat.setMode(key);
  for(const section of privatePages)section.hidden=section.dataset.clubPage!==key;
  for(const link of navLinks){if(link.dataset.clubNav===key)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  document.title=pageTitles[key]+' · Alzhelisa — Женский клуб';
@@ -63,6 +65,7 @@ function renderMemberPage(scroll=false){
 }
 window.addEventListener('hashchange',()=>renderMemberPage(true));
 function renderMemberData(data){
+ chat.setIdentity(data,auth.currentUser?.uid);
  const first=String(data.firstName||'').trim();
  $('clubMemberName').textContent=first?'Добро пожаловать, '+first+'!':'Добро пожаловать в клуб!';
  $('clubProfileName').textContent=first||'—';
@@ -75,7 +78,7 @@ function renderMemberData(data){
  $('clubProfileDate').textContent=date;$('clubProfileDateRow').hidden=!date;
 }
 function closeMember(){
- memberVerified=false;videos.clear();videos.manage(false);member.hidden=true;gate.hidden=false;
+ memberVerified=false;chat.clear();videos.clear();videos.manage(false);member.hidden=true;gate.hidden=false;
  delete member.dataset.clubRole;member.classList.remove('club-can-edit','club-can-manage');$('clubProfileRole').textContent='';
  for(const item of publicNodes)item.hidden=false;
  for(const section of privatePages)section.hidden=true;
