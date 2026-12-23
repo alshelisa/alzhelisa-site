@@ -92,7 +92,20 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .cal-legend{font-size:12px;color:#bfaa92;margin:10px 0;display:flex;gap:6px 12px;flex-wrap:wrap}.cal-legend>span{display:inline-flex;align-items:center;gap:4px}
 .cal-grid button:focus-visible{outline:2px solid #d3e4ff;outline-offset:1px}
 @media(max-width:380px){.cal-day-line{gap:2px}.cal-day-symbol{width:9px;height:9px}.cal-count-main{padding:2px}.cal-grid button small{font-size:9px}}
-.move-form{display:grid;gap:10px;margin:8px 0}.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
+.move-form{display:grid;gap:10px;margin:8px 0}
+.manual-client-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--gold2);border-radius:30px;padding:2px;gap:2px}
+.manual-client-switch button{min-width:0;padding:9px 6px;min-height:42px;border:1px solid transparent;background:transparent;font-size:14px;line-height:1.25}
+.manual-client-switch button[aria-pressed="true"]{background:rgba(201,139,60,.42);border-color:var(--gold2);color:var(--text);font-weight:500}
+.manual-client-search{display:grid;gap:5px;min-width:0}
+.manual-client-results{display:grid;border:1px solid var(--line);border-radius:12px;max-height:180px;overflow:auto}
+.manual-client-results button{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:left;align-items:center;gap:4px 8px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:10px 12px;min-height:44px;font-size:13px;overflow-wrap:anywhere}
+.manual-client-results button:last-child{border-bottom:0}
+.manual-client-results button:hover,.manual-client-results button:focus-visible{background:#4c361f}
+.manual-client-results small{font-size:12px;color:var(--muted);white-space:nowrap}
+.manual-client-hint{margin:0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.manual-client-hint.err{color:var(--danger)}
+@media(max-width:380px){.manual-client-results button{grid-template-columns:minmax(0,1fr)}.manual-client-switch button{font-size:13px}}
+.editor-form{display:grid;gap:14px}.preview{white-space:pre-wrap;overflow-wrap:anywhere}.preview h3{color:var(--gold)}.cal-grid .today{box-shadow:inset 0 0 0 1px #a9c9ff}
 @media(max-width:480px){.cal-grid{gap:3px}.cal-grid button{font-size:12px}.cal-grid button small{font-size:9px}.box{padding:14px}.cal-head button{padding:6px 10px}}
 .group-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}.group-toolbar button{padding:9px 14px}.group-toolbar button[aria-pressed="true"]{background:#684218;color:#fff1d4;border-color:var(--gold)}.cal-grid button.selected{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);font-weight:600}.group-selected-mark{color:var(--gold);font-size:11px;line-height:1}.group-summary{overflow-wrap:anywhere}
 @media(max-width:480px){.group-toolbar button{font-size:12px;padding:8px 10px}.group-toolbar{gap:6px}}
@@ -529,7 +542,7 @@ import {mountClubAdmin,clubCrown} from './club-admin.js?v=10';
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
-import {clientPanel,clientPhone} from './clients.js?v=6.34';
+import {clientPanel,clientPhone} from './clients.js?v=6.35';
 import {renderCertificatePreview, prepareCertificatePreview, buildCertificatePdf, saveCertificatePdf, withPdfDeadline} from './certificate-pdf.js?v=6.19';
 import {acceptCourse} from './courses.js';
 import {courseType} from './course-model.js';
@@ -641,7 +654,7 @@ const clients=clientPanel({
  show:(workspace,origin)=>workspace==='club'?showClubCard(origin):showSection('clients'),
  returnClub:origin=>showClubView(origin),club,clubCrown,
  records:()=>({bookings,courses:courses.records(),certificates:certOrders}),
- onLinks:()=>{renderBookings();renderNewRequests();renderCerts();courses.render();},
+ onLinks:()=>{renderBookings();renderNewRequests();renderCerts();courses.render();manualClientRefresh?.();},
  sourcesPending:()=>Object.values(queueSources).some(state=>state!=='ready'),
  parentDeleting,offset:()=>schedule?.utcOffsetMinutes??300,
  openRecord:(kind,data)=>{
@@ -1448,8 +1461,8 @@ function openMove(b){
 }
 
 /* ---------- ручная запись ---------- */
-let manualDialog=null, manualStops=[], manualRefresh=null;
-function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
+let manualDialog=null, manualStops=[], manualRefresh=null, manualClientRefresh=null;
+function closeManual(){manualStops.forEach(f=>f());manualStops=[];manualRefresh=null;manualClientRefresh=null;if(manualDialog){manualDialog.close();manualDialog.remove();manualDialog=null;}}
 $('addBooking').onclick=()=>openManual(null);
 async function openManual(course,certificate=null,preferred=null,knownClient=null){
  const button=$('addBooking');if(manualDialog||button.disabled)return;button.disabled=true;
@@ -1462,7 +1475,7 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
   const dialog=document.createElement('dialog');manualDialog=dialog;
   dialog.style.cssText='box-sizing:border-box;width:min(460px,94vw);max-height:90dvh;overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--gold2);border-radius:18px;padding:18px';
   dialog.innerHTML=`<form class="move-form"><h2 class="section-title">Добавить запись</h2><label>Услуга<select name="service" required></select></label><label>Дата<input name="date" type="date" required></label><label>Свободное время<select name="slot" required></select></label><label>Имя клиента<input name="client" required minlength="2" maxlength="100"></label><label>Телефон<input name="phone" type="tel" required></label><label>Комментарий<textarea name="note" maxlength="1000"></textarea></label><p class="msg" role="status"></p><div class="actions"><button type="button" class="ghost">Закрыть</button><button type="submit">Добавить</button></div></form>`;
-  const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('[type=button]');
+  const form=dialog.querySelector('form'), {service,date,slot,client,phone,note}=form.elements, msg=dialog.querySelector('[role=status]'),submit=dialog.querySelector('[type=submit]'),cancel=dialog.querySelector('.actions [type=button]');
   service.add(new Option('Выберите услугу',''));items.forEach(s=>service.add(new Option(s.name+' · '+s.duration+' мин',s.id)));
   date.min=dateText(today());date.max=dateText(today()+365);date.value=dateText(Math.max(today(),preferred?.day??bookingDate??today()));attachPhoneMask(phone);phone.value=PHONE_PREFIX;
   if(knownClient){client.value=knownClient.name;phone.value=formatPhone(knownClient.phone);}
@@ -1483,6 +1496,85 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
   }
   if(course){dialog.querySelector('h2').textContent='Назначить сеанс курса';service.value=course.serviceId;service.disabled=true;client.value=course.name;phone.value=course.phone;client.readOnly=phone.readOnly=true;date.max=dateText(Math.min(today()+365,course.expiresDay));date.value=dateText(today());}
   let occupied={},generation=0,failed=false,saving=false;
+  const ordinary=!course&&!certificate;
+  let clientMode='catalog',pickedId=null,clientSearch=null,clientResults=null,clientHint=null,modeButtons=[];
+  const displayClient=p=>[p.lastName,p.name,p.patronymic].filter(Boolean).join(' ');
+  const nameNorm=x=>String(x??'').toLocaleLowerCase('ru').replaceAll('ё','е').trim().replace(/\s+/g,' ');
+  const catalogRows=()=>clients.catalog();
+  function matchClient(p,term){
+   const q=term.trim(),normalized=nameNorm(q);
+   if(!q)return true;
+   if(/^[+\d() .-]+$/.test(q)){
+    const digits=q.replace(/\D/g,''),stored=clientPhone(p.phone).replace(/\D/g,'');
+    if(!digits)return false;
+    if(clientPhone(q))return clientPhone(q)===clientPhone(p.phone);
+    return stored.includes(digits)||('8'+stored.slice(1)).includes(digits);
+   }
+   const n=nameNorm(displayClient(p));
+   return normalized.split(' ').every(word=>n.includes(word));
+  }
+  function canSaveClient(){
+   if(!ordinary)return true;
+   const catalog=catalogRows();
+   return catalog.ready&&(clientMode==='new'||!!pickedId&&catalog.profiles.some(p=>p.id===pickedId));
+  }
+  function syncSubmit(){submit.disabled=saving||!slot.value||!canSaveClient();}
+  function chooseClient(p){
+   if(saving)return;
+   pickedId=p.id;client.value=displayClient(p);phone.value=formatPhone(p.phone);
+   clientSearch.value=displayClient(p);clientResults.replaceChildren();clientResults.classList.add('hidden');
+   clientHint.textContent='Клиент выбран из картотеки.';clientHint.classList.remove('err');
+   syncSubmit();
+  }
+  function fillClientResults(rows=null){
+   if(!ordinary||saving||clientMode!=='catalog')return;
+   const catalog=catalogRows();
+   clientResults.replaceChildren();
+   if(!catalog.ready&&!rows){
+    clientResults.classList.add('hidden');clientHint.textContent='Картотека загружается или недоступна.';syncSubmit();return;
+   }
+   if(pickedId){
+    const p=catalog.profiles.find(p=>p.id===pickedId);
+    if(p){client.value=displayClient(p);phone.value=formatPhone(p.phone);clientSearch.value=displayClient(p);clientResults.classList.add('hidden');syncSubmit();return;}
+    pickedId=null;client.value='';phone.value=PHONE_PREFIX;
+   }
+   const term=clientSearch.value.trim(),matches=(rows??catalog.profiles.filter(p=>matchClient(p,term))).sort((a,b)=>displayClient(a).localeCompare(displayClient(b),'ru'));
+   clientHint.textContent=term?(matches.length?'Найдено: '+matches.length:'Нет совпадений. Измените запрос или выберите «Новый клиент».'):'Введите ФИО или телефон.';
+   clientHint.classList.remove('err');
+   clientResults.classList.toggle('hidden',!term||!matches.length);
+   if(term)for(const p of matches.slice(0,30)){
+    const b=document.createElement('button'),n=document.createElement('span'),t=document.createElement('small');
+    b.type='button';n.textContent=displayClient(p);t.textContent=formatPhone(p.phone);b.append(n,t);b.onclick=()=>chooseClient(p);clientResults.append(b);
+   }
+   if(term&&matches.length>30)clientHint.textContent+=' · Уточните запрос.';
+   syncSubmit();
+  }
+  function setClientMode(mode,{term=''}={}){
+   if(saving)return;
+   clientMode=mode;pickedId=null;
+   modeButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+   clientSearch.closest('.manual-client-search').classList.toggle('hidden',mode!=='catalog');
+   client.readOnly=phone.readOnly=mode==='catalog';client.value='';phone.value=PHONE_PREFIX;clientSearch.value=term;
+   clientHint.classList.remove('err');clientHint.textContent='';
+   if(mode==='catalog')fillClientResults();else{clientResults.replaceChildren();clientResults.classList.add('hidden');syncSubmit();}
+  }
+  if(ordinary){
+   const controls=document.createElement('div');controls.className='manual-client-switch';controls.setAttribute('role','group');controls.setAttribute('aria-label','Способ выбора клиента');
+   for(const [mode,label] of [['catalog','Из картотеки'],['new','Новый клиент']]){
+    const b=document.createElement('button');b.type='button';b.dataset.mode=mode;b.textContent=label;b.onclick=()=>{if(clientMode!==mode)setClientMode(mode);};controls.append(b);modeButtons.push(b);
+   }
+   const searchBox=document.createElement('div');searchBox.className='manual-client-search';
+   const searchLabel=document.createElement('label');searchLabel.textContent='Найти клиента';
+   clientSearch=document.createElement('input');clientSearch.type='search';clientSearch.placeholder='ФИО или телефон';clientSearch.maxLength=100;clientSearch.autocomplete='off';searchLabel.append(clientSearch);
+   clientResults=document.createElement('div');clientResults.className='manual-client-results hidden';
+   clientHint=document.createElement('p');clientHint.className='manual-client-hint';clientHint.setAttribute('aria-live','polite');
+   searchBox.append(searchLabel,clientResults,clientHint);client.closest('label').before(controls,searchBox);
+   clientSearch.oninput=()=>{pickedId=null;client.value='';phone.value=PHONE_PREFIX;fillClientResults();};
+   clientSearch.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(clientResults.children.length===1)clientResults.firstElementChild.click();}};
+   setClientMode('catalog');
+   if(knownClient){const existing=catalogRows().profiles.find(p=>p.id===knownClient.id);if(existing)chooseClient(existing);}
+   manualClientRefresh=()=>{if(!saving){if(clientMode==='catalog')fillClientResults();else syncSubmit();}};
+  }
   function render(){const old=slot.value,d=parseDay(date.value),svc=items.find(s=>s.id===service.value);slot.replaceChildren(new Option('Выберите время',''));submit.disabled=true;slot.disabled=true;
    if(saving)return;
    dayWarning.hidden=!scheduleReady||!isNonWorkingDay(schedule,d);
@@ -1501,12 +1593,12 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
     const candidate=slots.find(n=>n>=preferred.start&&n*STEP+svc.duration<=preferred.end);
     if(candidate!==undefined)slot.value=String(candidate);
    }
-   slot.disabled=!slots.length;submit.disabled=!slot.value;
+   slot.disabled=!slots.length;syncSubmit();
    msg.textContent=!slots.length?'Нет свободного времени на эту дату.':usePreference&&!slot.value?'Для этой услуги в выбранном окне нет времени. Выберите другое время.':'';
   }
   function watch(){manualStops.forEach(f=>f());manualStops=[];occupied={};failed=false;const g=++generation,d=parseDay(date.value);render();if(!Number.isInteger(d))return;for(const day of [d,d+1])manualStops.push(watchBusy(day,slots=>{if(g!==generation||manualDialog!==dialog)return;occupied[day]=slots;render()},()=>{if(g!==generation||manualDialog!==dialog)return;failed=true;render()}));}
-  manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{submit.disabled=saving||!slot.value;if(slot.value)msg.textContent='';};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
-  form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value)return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
+  manualRefresh=render;date.onchange=watch;service.onchange=render;slot.onchange=()=>{syncSubmit();if(slot.value)msg.textContent='';};cancel.onclick=()=>{if(!saving)closeManual()};dialog.oncancel=e=>{e.preventDefault();if(!saving)closeManual()};
+  form.onsubmit=async e=>{e.preventDefault();if(saving||!slot.value||!canSaveClient())return;if(!validPhone(phone.value)||client.value.trim().length<2){msg.textContent='Проверьте имя и полный номер телефона.';return;}
    const svc=items.find(s=>s.id===service.value);if(!svc)return;
    const input={...(course?{courseId:course.id}:{}),...(certificate?{certificateId:certificate.id,approvedCertificateExcess:approved}:{}),serviceId:svc.id,serviceName:svc.name,duration:svc.duration,price:svc.price,day:parseDay(date.value),startSlot:Number(slot.value),name:client.value,phone:phone.value,note:note.value};
    const offDay=isNonWorkingDay(schedule,input.day);
@@ -1515,7 +1607,27 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
     input.approvedOutsideWorkday=input.day;
    }
    saving=true;Array.from(form.elements).forEach(el=>el.disabled=true);msg.textContent='Сохраняем запись…';
-   let id;try{id=await createBooking(input);}catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);if(course)service.disabled=true;render();
+   let id;try{
+    if(ordinary){
+     if(clientMode==='new'){
+      const duplicates=await clients.manualPhoneMatches(input.phone);
+      if(manualDialog!==dialog||!auth.currentUser)return;
+      if(duplicates.length){
+       saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);
+       setClientMode('catalog',{term:input.phone});fillClientResults(duplicates);
+       clientHint.textContent='Этот телефон уже есть в картотеке. Выберите нужную карточку.';clientHint.classList.add('err');render();clientSearch.focus();return;
+      }
+     }else{
+      const fresh=await getDocFromServer(doc(db,'clients',pickedId));
+      if(manualDialog!==dialog||!auth.currentUser)return;
+      if(!fresh.exists()||displayClient(fresh.data())!==input.name||clientPhone(fresh.data().phone)!==clientPhone(input.phone)){
+       pickedId=null;client.value='';phone.value=PHONE_PREFIX;
+       throw Error('Карточка клиента изменилась. Выберите её заново.');
+      }
+     }
+    }
+    id=await createBooking(input);
+   }catch(err){saving=false;Array.from(form.elements).forEach(el=>el.disabled=false);if(course)service.disabled=true;if(ordinary&&clientMode==='catalog')fillClientResults();render();
     if(certificate&&err.certificateWarning){
      approved=err.certificateWarning.excess;warning.hidden=false;warning.textContent=warningText(err.certificateWarning);submit.textContent='Назначить всё равно';submit.focus();
     }else{abandon();if(course)submit.textContent='Добавить';msg.textContent=err.message;}
@@ -1525,8 +1637,7 @@ async function openManual(course,certificate=null,preferred=null,knownClient=nul
    if(course){closeManual();void clients.afterAction('bookings',id,input.name,input.phone,clients.linkId('courses',course.id));return;}
    try{if(!offDay)await changeBooking(id,'confirmed');closeManual();bookingMessage(offDay?'Запись в нерабочий день добавлена и подтверждена ✓':'Запись добавлена и подтверждена ✓');}catch(err){closeManual();bookingMessage('Запись добавлена, но не подтверждена. Подтвердите её в списке. Повторно добавлять не нужно.',true);}
    setBookingDay(preferred||offDay?input.day:null);$('bookingFilter').value='all';$('bookingSearch').value='';renderBookings();renderCalendars();
-   const match=knownClient&&clientPhone(input.phone)===knownClient.phone&&input.name.trim()===knownClient.name;
-   void clients.afterAction('bookings',id,input.name,input.phone,match?knownClient.id:null);
+   void clients.afterManualAction(id,input.name,input.phone,clientMode==='catalog'?pickedId:null);
   };
   document.body.append(dialog);dialog.showModal();watch();
  }catch(err){closeManual();if(course)$('coursesMsg').textContent=err.message;else if(certificate)$('certMsg').textContent=err.message;else bookingMessage(err.message,true);}finally{button.disabled=false;}

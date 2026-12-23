@@ -1,6 +1,6 @@
 import {db} from './fb.js';
 import {attachPhoneMask,formatPhone,validPhone} from './phone.js';
-import {collection,doc,onSnapshot,runTransaction,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {collection,doc,onSnapshot,runTransaction,setDoc,serverTimestamp,getDocsFromServer,query,where} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import {status as courseStatus,totals as courseTotals} from './course-model.js';
 import {financeRows} from './finance.js?v=6.28';
 
@@ -372,6 +372,26 @@ export function clientPanel(env){
   await picker(source);
  }
 
+ // Manual salon booking: verify the normalized phone against current server data,
+ // then reuse the existing transaction that writes the client profile and link.
+ async function manualPhoneMatches(phone){
+  if(!usable())throw Error('Картотека ещё не загружена. Попробуйте позже.');
+  const canonical=clientPhone(phone);
+  if(!canonical)throw Error('Введите полный номер телефона.');
+  const ss=await getDocsFromServer(query(clientCol,where('phone','==',canonical)));
+  return ss.docs.map(d=>({...d.data(),id:d.id}));
+ }
+ async function afterManualAction(id,name,phone,preferred=null){
+  if(preferred)return afterAction('bookings',id,name,phone,preferred);
+  const source={kind:'bookings',id,name,phone};
+  try{
+   if(linkId('bookings',id))return;
+   const matches=await manualPhoneMatches(phone);
+   if(matches.length){await picker(source);return;}
+   await writeLink(source,doc(clientCol).id,{profile:{name:clean(name,100),lastName:'',patronymic:'',phone:clientPhone(phone),birth:''}});
+  }catch(e){env.linkWarning('Запись сохранена. Карточку клиента или привязку не удалось сохранить: '+e.message);}
+ }
+
  function historyData(id){
   const items=[];
   const labels=env.visitLabels();
@@ -644,7 +664,7 @@ export function clientPanel(env){
  search.addEventListener('input',render);
  sort?.addEventListener('change',render);
  env.add.onclick=()=>profileEditor({showSaved:true});
- return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave,salon:()=>{workspace='salon';clubOrigin='members';if(active)render()},pickClub,createClub:source=>profileEditor({prefill:source}),catalog:()=>({ready:usable(),profiles:[...profiles.values()]}),
+ return {addControl,afterAction,afterManualAction,manualPhoneMatches,linkId,start,reset,sections,render,view,all,requestLeave,salon:()=>{workspace='salon';clubOrigin='members';if(active)render()},pickClub,createClub:source=>profileEditor({prefill:source}),catalog:()=>({ready:usable(),profiles:[...profiles.values()]}),
   birthdays:day=>authenticated()&&serverProfiles?birthdaysOnDay(profiles.values(),day):[]
  };
 }
