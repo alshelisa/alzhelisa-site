@@ -74,7 +74,7 @@ body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:
 .club-video-card{border:1px solid #bb8c47;border-radius:15px;background:linear-gradient(150deg,#2e150b,#190905);overflow:hidden;min-width:0;display:flex;flex-direction:column;transition:box-shadow .35s,border-color .35s}
 .club-video-card:hover{box-shadow:0 0 18px #be7d3328;border-color:#f6c36d}
 .club-dashboard .club-video-open{display:block;text-align:left;flex:1;width:100%;min-width:0;border:0;border-radius:0;background:transparent;color:#f1c47a;padding:0 0 13px;box-shadow:none;white-space:normal;cursor:pointer}
-.club-video-photo{position:relative;aspect-ratio:16/9;background:#271006 url('./club-dashboard-video.webp') center / cover no-repeat;overflow:hidden;border-bottom:1px solid #b78340}
+.club-video-photo{position:relative;aspect-ratio:16/9;background:#1a0703 url('./club-video-cover.webp') center / cover no-repeat;overflow:hidden;border-bottom:1px solid #b78340}
 .club-video-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .club-video-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:56px;height:56px;border-radius:50%;border:2px solid #f4cc7c;color:#ffdda0;background:#2c120abf;box-shadow:0 0 16px #f4a43b88;font-size:25px;text-indent:3px}
 .club-video-open h3{font:600 clamp(23px,2vw,30px)/1.12 var(--serif);margin:11px 15px 4px;color:#f4ca84;overflow-wrap:anywhere}
@@ -108,3 +108,6 @@ body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:
 @media(prefers-reduced-motion:reduce){.club-video-dialog,.club-video-dialog::backdrop{animation:none}}
 
 .club-video-duration{position:absolute;right:11px;bottom:10px;background:#1e0b06d9;border:1px solid #c08c42;color:#f5d39a;border-radius:8px;padding:3px 7px;font:500 14px/1.2 var(--sans)}
+
+/* Keep the brand visible on a fallback cover; the standard photo retains its centered play control. */
+.club-video-photo:not(:has(img)) .club-video-play{left:auto;top:12px;right:12px;transform:none;width:42px;height:42px;font-size:18px}
