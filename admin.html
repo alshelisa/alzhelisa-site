@@ -505,7 +505,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 </dialog>
 
 <script type="module">
-import {mountClubAdmin,clubCrown} from './club-admin.js?v=3';
+import {mountClubAdmin,clubCrown} from './club-admin.js?v=4';
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
@@ -660,14 +660,17 @@ const reviews=mountAdminReviews({
  })
 });
 /* ---------- вход ---------- */
+let pendingClubSignIn=null;
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault();
   $('lBtn').disabled = true; $('lMsg').textContent = '';
   try {
     const secret=$('lPass').value;
+    pendingClubSignIn={email:$('lEmail').value.trim().toLowerCase(),secret};
     await signInWithEmailAndPassword(auth, $('lEmail').value.trim(), secret);
-    $('lPass').value='';void club.unlockFromLogin(secret);
+    $('lPass').value='';
   } catch (err) {
+    pendingClubSignIn=null;
     $('lMsg').textContent = 'Не удалось войти: проверьте e-mail и пароль';
   } finally {
     $('lBtn').disabled = false;
@@ -688,8 +691,12 @@ onAuthStateChanged(auth, user => {
     showSection('bookings');
     load().catch(err => showGlobal('Нет доступа к данным: ' + err.message, true));
     certificateDenominations.start();reviews.start();gifts.start();appearance.start();club.start();
+    const signIn=pendingClubSignIn;pendingClubSignIn=null;
+    if(signIn?.email===user.email?.toLowerCase())void club.unlockFromLogin(signIn.secret);
+    else void club.resumeFromSession(user);
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
+    void club.forgetClubSession();
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
   }

@@ -1,9 +1,9 @@
 import { app,db,auth as adminAuth } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser,reauthenticateWithCredential,EmailAuthProvider } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { doc,collection,onSnapshot,getDocFromServer,runTransaction,serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { normalizeLogin,validLogin,loginEmail,fullName } from './club-model.js?v=2';
-import { deriveClubKey,sealClubSecret,openClubSecret,vaultMarker,randomClubPassword,validClubPassword } from './club-vault.js';
+import { deriveClubKey,sealClubSecret,openClubSecret,vaultMarker,randomClubPassword,validClubPassword,rememberClubSession,restoreClubSession,forgetClubSession } from './club-vault.js?v=2';
 import { buildClubInvitation,showClubInvitation } from './club-invitation.js';
 const ADMIN='admin@alzhelisa.ru';
 const provisionAuth=getAuth(initializeApp(app.options,'alzhelisa-club-provisioning'));
@@ -30,7 +30,7 @@ export function clubCrown(){
 }
 export function mountClubAdmin(host,badge,workspaceBadge=null){
  const $=id=>host.querySelector('#'+id),appList=$('clubApplicationsList'),memberList=$('clubMembersList'),add=$('clubAddMember');
- let api=null,applications=[],members=[],stopA=null,stopM=null,appReady=false,memberReady=false,appError=false,memberError=false,epoch=0,busy=false,draft=null,vaultKey=null,vaultVersion=0,invitationDialog=null;
+ let api=null,applications=[],members=[],stopA=null,stopM=null,appReady=false,memberReady=false,appError=false,memberError=false,epoch=0,busy=false,draft=null,vaultKey=null,vaultVersion=0,invitationDialog=null,vaultState='checking';
  let preferred=new Map();
  const status=(v,e=false)=>{const node=$('clubAdminMessage');node.textContent=v;node.style.color=e?'#ffc2a8':''};
  const setBadge=n=>{for(const item of [badge,workspaceBadge])if(item){item.textContent=String(n);item.classList.toggle('hidden',!n)}};
@@ -48,23 +48,47 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
  }
  function refreshCard(){if(draft&&!draft.dirty&&!draft.busy){drawCard(draft);loadPassword(draft)}}
  function onClients(){renderApplications();renderMembers();if(draft){const p=getProfile(draft.id);if(p)draft.profile=p}}
- async function unlock(secret,verified=false){
-  if(!allowed())throw Error('Войдите в админку.');
-  const token=epoch,userId=adminAuth.currentUser.uid;
-  const key=await deriveClubKey(secret,userId);
-  let record=await getDocFromServer(verifierRef());
-  if(!record.exists()){
-   if(!verified)await reauthenticateWithCredential(adminAuth.currentUser,EmailAuthProvider.credential(ADMIN,secret));
-   const sealed=await sealClubSecret(key,vaultMarker,'vault-verifier:'+userId);
-   await runTransaction(db,async tx=>{const existing=await tx.get(verifierRef());if(!existing.exists())tx.set(verifierRef(),{...sealed,version:1,createdAt:serverTimestamp()})});
-   record=await getDocFromServer(verifierRef());
-  }
-  try{if(!record.exists()||await openClubSecret(key,record.data(),'vault-verifier:'+userId)!==vaultMarker)throw Error('bad')}catch{throw Error('Неверный пароль хранилища. Если пароль админки менялся, используйте первоначальный пароль хранилища.')}
-  if(token!==epoch||!allowed()||adminAuth.currentUser.uid!==userId)throw Error('Сеанс изменился. Войдите заново.');
-  vaultKey=key;vaultVersion++;
-  if(draft){draft.loadedUid=null;draft.secretState='idle';draft.message='';drawCard(draft);loadPassword(draft)}
+ function setVaultState(state){
+  vaultState=state;
+  if(draft){drawCard(draft);loadPassword(draft)}
  }
- async function unlockFromLogin(secret){try{await unlock(secret,true)}catch{/* Existing vault may use the previous admin password; the card provides unlock. */}}
+ async function installVaultKey(key,userId,token,record){
+  if(!record.exists()||await openClubSecret(key,record.data(),'vault-verifier:'+userId)!==vaultMarker)throw Error('club/vault-mismatch');
+  if(token!==epoch||!allowed()||adminAuth.currentUser.uid!==userId)return false;
+  vaultKey=key;vaultVersion++;
+  if(draft){draft.loadedUid=null;draft.secretState='idle';draft.message=''}
+  setVaultState('ready');return true;
+ }
+ // Call only after Firebase has completed the normal administrator sign-in.
+ async function unlockFromLogin(secret){
+  if(!allowed())return;
+  const token=epoch,user=adminAuth.currentUser,userId=user.uid;
+  setVaultState('checking');
+  try{
+   const key=await deriveClubKey(secret,userId);
+   let record=await getDocFromServer(verifierRef());
+   if(token!==epoch||!allowed())return;
+   if(!record.exists()){
+    const sealed=await sealClubSecret(key,vaultMarker,'vault-verifier:'+userId);
+    await runTransaction(db,async tx=>{const existing=await tx.get(verifierRef());if(!existing.exists())tx.set(verifierRef(),{...sealed,version:1,createdAt:serverTimestamp()})});
+    record=await getDocFromServer(verifierRef());
+   }
+   if(await installVaultKey(key,userId,token,record))await rememberClubSession(user,key,()=>token===epoch&&allowed()&&adminAuth.currentUser?.uid===userId);
+  }catch(e){if(token===epoch)setVaultState(e.message==='club/vault-mismatch'||e.name==='OperationError'?'mismatch':'error')}
+ }
+ async function resumeFromSession(user){
+  if(!allowed())return;
+  const token=epoch,userId=user.uid;
+  setVaultState('checking');
+  try{
+   const key=await restoreClubSession(user);
+   if(token!==epoch||!allowed())return;
+   if(!key){setVaultState('login');return}
+   const record=await getDocFromServer(verifierRef());
+   if(!record.exists()){setVaultState('login');return}
+   await installVaultKey(key,userId,token,record);
+  }catch{if(token===epoch)setVaultState('login')}
+ }
  async function loadPassword(d){
   const m=byClient(d.id);if(!m||!vaultKey||d!==draft||d.busy||d.dirty)return;
   if(d.loadedUid===m.id&&d.loadedVersion===vaultVersion)return;
@@ -161,12 +185,11 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   root.replaceChildren(el('h3','Женский клуб'),el('p',memberStatus(m)+' · Дата вступления: '+dateText(m?.invitedAt??(m&&!('clientId' in m)?m.createdAt:null)),'client-sub'));
   if(!memberReady){root.append(el('p',memberError?'Не удалось сверить аккаунты с сервером.':'Загружаю данные клуба…','msg'));return}
   if(!vaultKey){
-   const panel=el('div',null,'club-vault-unlock'),secret=input('','password');secret.autocomplete='current-password';secret.placeholder='Пароль админки / хранилища';
-   const unlockBtn=button('Открыть пароли',async()=>{if(!secret.value||d.busy)return;d.busy=true;unlockBtn.disabled=true;try{await unlock(secret.value);secret.value=''}catch(e){d.message=e.message;drawCard(d)}finally{d.busy=false;drawCard(d);loadPassword(d)}},'');
-   panel.append(field('Защищённое хранилище',secret),unlockBtn);root.append(panel);
+   const text=vaultState==='checking'?'Загружаю данные клуба…':vaultState==='mismatch'?'Не удалось открыть ранее сохранённые пароли. Возможно, пароль администратора изменился. Данные сохранены; обратитесь к администратору сайта.':vaultState==='error'?'Не удалось загрузить данные клуба. Проверьте соединение и войдите в админку заново.':'После обновления один раз выйдите и войдите в админку заново. Пароли откроются автоматически.';
+   root.append(el('p',text,'msg'));return;
   }
   const login=input(m?.login??d.login),password=input(d.password);login.maxLength=32;login.placeholder='Латиница, цифры, . _ -';login.disabled=!!m||d.busy;login.oninput=()=>{d.login=login.value;d.dirty=true};
-  password.inputMode='numeric';password.maxLength=m?128:7;password.placeholder=m?(vaultKey?'Пароль':'Откройте хранилище'):'Нажмите кнопку генерации';password.readOnly=!m||d.secretState!=='missing';password.disabled=d.busy||!vaultKey;if(m&&d.secretState==='missing'){password.inputMode='text';password.placeholder='Ранее назначенный пароль';password.oninput=()=>{d.password=password.value;d.dirty=true}}
+  password.inputMode='numeric';password.maxLength=m?128:7;password.placeholder=m?'Пароль':'Нажмите кнопку генерации';password.readOnly=!m||d.secretState!=='missing';password.disabled=d.busy||!vaultKey;if(m&&d.secretState==='missing'){password.inputMode='text';password.placeholder='Ранее назначенный пароль';password.oninput=()=>{d.password=password.value;d.dirty=true}}
   const pw=el('div',null,'club-password-row');pw.append(password);
   if(!m){const gen=button('⟳',()=>{d.password=randomClubPassword();password.value=d.password;d.dirty=true});gen.className='club-password-generate';gen.setAttribute('aria-label','Сгенерировать пароль из семи цифр');gen.title='Сгенерировать пароль из 7 цифр';gen.disabled=d.busy;pw.append(gen)}
   const form=el('div',null,'club-card-fields');form.append(field('Логин',login),field('Пароль',pw));root.append(form);
@@ -267,6 +290,6 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   stopA=onSnapshot(collection(db,'clubApplications'),{includeMetadataChanges:true},s=>{if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;applications=s.docs.map(d=>({id:d.id,...d.data()}));appReady=true;setBadge(applications.filter(x=>x.status==='new').length);renderApplications();},()=>{if(token===epoch){appReady=false;appError=true;renderApplications()}});
   stopM=onSnapshot(collection(db,'clubMembers'),{includeMetadataChanges:true},s=>{if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;members=s.docs.map(d=>({id:d.id,...d.data()}));memberReady=true;notify()},()=>{if(token===epoch){memberReady=false;memberError=true;notify()}});
  }
- function clear(){epoch++;stopA?.();stopM?.();stopA=stopM=null;applications=[];members=[];preferred.clear();appReady=memberReady=appError=memberError=false;setBadge(0);if(invitationDialog?.open)invitationDialog.close();invitationDialog=null;draft=null;vaultKey=null;vaultVersion++;appList.replaceChildren();memberList.replaceChildren();status('');}
- return{start,clear,requestLeave,setClientApi,onClients,card,active:id=>memberReady&&active(byClient(id)),saveProfile,unlockFromLogin};
+ function clear(){epoch++;stopA?.();stopM?.();stopA=stopM=null;applications=[];members=[];preferred.clear();appReady=memberReady=appError=memberError=false;setBadge(0);if(invitationDialog?.open)invitationDialog.close();invitationDialog=null;draft=null;vaultKey=null;vaultState='checking';vaultVersion++;appList.replaceChildren();memberList.replaceChildren();status('');}
+ return{start,clear,requestLeave,setClientApi,onClients,card,active:id=>memberReady&&active(byClient(id)),saveProfile,unlockFromLogin,resumeFromSession,forgetClubSession};
 }
