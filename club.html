@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./club.css?v=7">
-<link rel="stylesheet" href="./club-home.css?v=7">
+<link rel="stylesheet" href="./club-home.css?v=8">
 </head>
 <body>
 <header class="club-top" id="clubPublicTop"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
@@ -73,16 +73,21 @@
      <div class="club-dash-hero-copy">
       <h2 id="clubMemberName" class="club-dash-greeting"></h2>
       <p class="club-dash-motto">Место, где ты можешь быть собой</p>
-      <span class="club-dash-badge">Только для участниц клуба</span>
-     </div>
+      </div>
      <svg class="club-dash-wave" aria-hidden="true" viewBox="0 0 1440 100" preserveAspectRatio="none"><defs><linearGradient id="clubWaveGradient"><stop offset="0" stop-color="#9b4608" stop-opacity="0"/><stop offset=".3" stop-color="#ffba43"/><stop offset=".47" stop-color="#fff0b2"/><stop offset=".7" stop-color="#d58625"/><stop offset="1" stop-color="#df9840" stop-opacity="0"/></linearGradient><filter id="clubWaveGlow"><feGaussianBlur stdDeviation="4"/></filter></defs><path d="M0 35 C180 -10 255 88 425 85 S690 43 850 73 S1190 100 1440 54" stroke="url(#clubWaveGradient)" stroke-width="9" filter="url(#clubWaveGlow)" fill="none"/><path d="M0 35 C180 -10 255 88 425 85 S690 43 850 73 S1190 100 1440 54" stroke="url(#clubWaveGradient)" stroke-width="2.3" fill="none"/></svg>
     </div>
-    <div class="club-dash-highlights">
-     <a class="club-dash-feature club-dash-feature-video" href="#videos">
-      <span class="club-dash-play" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 5 27 16 10 27Z" fill="currentColor"/></svg></span><span class="club-dash-feature-copy"><strong>Обращение Алёны</strong><em>Скоро</em></span>
-     </a>
-     <a class="club-dash-feature club-dash-feature-event" href="#events"><span class="club-dash-feature-copy"><strong>Встреча клуба</strong><em>Скоро</em></span></a>
-    </div>
+    <section class="club-dash-world" aria-labelledby="clubWorldHeading">
+     <div class="club-world-copy">
+      <h2 id="clubWorldHeading">Мир Alzhelisa</h2>
+      <p>Закрытое пространство для женщин, где раскрывается женственность, рождается вдохновение и крепнет любовь к себе. Здесь можно замедлиться, услышать себя, обрести гармонию и разделить свои мысли с близкими по духу женщинами.</p>
+     </div>
+     <ul class="club-world-values" aria-label="Ценности клуба">
+      <li><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M20 31C12 25 12 14 20 7c8 7 8 18 0 24ZM20 31C10 31 5 24 5 14c8 2 14 8 15 17ZM20 31c10 0 15-7 15-17-8 2-14 8-15 17Z"/><path d="M20 31C10 35 4 30 2 26M20 31c10 4 16-1 18-5"/></svg><span>Женственность</span></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M20 30c-3-3-15-11-15-19 0-8 10-11 15-2 5-9 15-6 15 2 0 8-12 16-15 19Z" transform="translate(0 3)"/></svg><span>Чувственность</span></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M34 12l4 1-5 4c1 9-8 15-20 13l-9 4 5-8-6-3 11-1L4 7c7 2 12 6 16 12 2-9 6-12 11-10l3 3Z"/><path d="M4 7c1 7 6 11 13 15M13 30l7-4"/><circle cx="30" cy="13" r=".8" fill="currentColor" stroke="none"/></svg><span>Внутренняя свобода</span></li>
+      <li><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><path d="M20 33C17 30 5 22 5 14 5 6 15 3 20 12 25 3 35 6 35 14 35 22 23 30 20 33Z"/></svg><span>Любовь к себе</span></li>
+     </ul>
+    </section>
     <div class="club-dash-shortcuts" aria-label="Разделы клуба">
      <a href="#videos" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><span>Видеотека</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#events" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><span>События клуба</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
@@ -115,9 +120,30 @@
     </dialog>
    </section>
    <section data-club-page="events" class="club-dash-section" aria-labelledby="clubEventsHeading" hidden>
-    <a href="#home" class="club-dash-return">‹ На главную</a>
-    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><h2 id="clubEventsHeading">События клуба</h2><p>Встречи, эфиры и совместные мероприятия.</p></div>
-    <div class="club-dash-empty"><p>Здесь будет расписание ближайших событий.</p><span>Скоро</span></div>
+    <h2 id="clubEventsHeading" class="sr-only">События клуба</h2>
+    <nav id="clubEventCategories" class="club-video-categories" aria-label="Категории публикаций"></nav>
+    <p id="clubEventStatus" class="club-video-status" role="status"></p>
+    <div id="clubEventGrid" class="club-event-grid"></div>
+    <div id="clubEventEmpty" class="club-dash-empty"><p id="clubEventEmptyText">Загружаем публикации…</p></div>
+    <button type="button" id="clubEventAdd" class="club-video-add" hidden aria-label="Добавить публикацию" title="Добавить публикацию">+</button>
+    <dialog id="clubEventDetail" class="club-video-dialog club-event-detail" aria-labelledby="clubEventDetailTitle">
+     <div class="club-video-dialog-heading"><h3 id="clubEventDetailTitle"></h3><button id="clubEventDetailClose" type="button" class="club-video-close" aria-label="Закрыть публикацию">×</button></div>
+     <div id="clubEventDetailMeta" class="club-event-meta"></div><div id="clubEventDetailPhotos" class="club-event-detail-photos"></div>
+     <p id="clubEventDetailText" class="club-event-detail-text"></p>
+    </dialog>
+    <dialog id="clubEventFormDialog" class="club-video-dialog club-video-form-dialog" aria-labelledby="clubEventFormTitle">
+     <div class="club-video-dialog-heading"><h3 id="clubEventFormTitle">Добавить публикацию</h3><button id="clubEventFormClose" type="button" class="club-video-close" aria-label="Закрыть форму">×</button></div>
+     <form id="clubEventForm" class="club-video-form">
+      <label>Название<input name="title" maxlength="150" required placeholder="Введите название"></label>
+      <label>Категория<select name="category"></select></label>
+      <label>Дата публикации / события<input type="date" name="date" required></label>
+      <label>Описание<textarea name="description" maxlength="5000" rows="5" required placeholder="Расскажите о новости или событии"></textarea></label>
+      <label class="club-event-photo-label">Фотографии (до 3)<input type="file" id="clubEventPhotoInput" multiple accept="image/jpeg,image/png,image/webp,image/gif"></label>
+      <div id="clubEventPhotoPreview" class="club-event-photo-preview"></div>
+      <p class="club-video-status" id="clubEventFormMessage" role="status"></p>
+      <div class="club-video-form-actions"><button type="button" id="clubEventCancel">Отмена</button><button type="submit" id="clubEventSave">Сохранить</button></div>
+     </form>
+    </dialog>
    </section>
    <section data-club-page="chat" class="club-chat-section" aria-labelledby="clubChatHeading" hidden>
     <div class="club-chat-banner"><div><h2 id="clubChatHeading">Гостиная клуба</h2><p>Здесь тебя услышат</p></div><svg class="club-chat-banner-wave" viewBox="0 0 1440 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 35 C180 -10 255 88 425 85 S690 43 850 73 S1190 100 1440 54" stroke="url(#clubWaveGradient)" stroke-width="3" fill="none"/></svg></div>
@@ -150,6 +176,6 @@
 </main>
 <footer id="clubPublicFooter">Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=14"></script>
+<script type="module" src="./club.js?v=15"></script>
 </body>
 </html>
