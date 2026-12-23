@@ -53,8 +53,17 @@ export function mountClubVideos({db,root}){
    const photo=el('div',null,'club-video-photo'),image=el('img');image.alt='';image.loading='lazy';image.referrerPolicy='no-referrer';
    image.addEventListener('error',()=>{image.remove()}, {once:true});const src=rutubeThumbnail(v);if(src){image.src=src;photo.append(image)}
    const seconds=Number(v.duration||durations.get(v.id)||0);if(Number.isFinite(seconds)&&seconds>0){const t=Math.floor(seconds);photo.append(el('span',Math.floor(t/60)+':'+String(t%60).padStart(2,'0'),'club-video-duration'))}
-   const play=el('span','▶','club-video-play');play.setAttribute('aria-hidden','true');photo.append(play);open.append(photo,el('h3',v.title),el('p',v.description||'','club-video-description'));
-   card.append(open);
+   const play=el('span','▶','club-video-play');play.setAttribute('aria-hidden','true');photo.append(play);open.append(photo);
+   const body=el('div',null,'club-video-body'),category=categories.find(c=>c.id===v.categoryId);
+   if(category)body.append(el('span',category.name,'club-video-category'));
+   const title=el('h3'),titleButton=btn(v.title,()=>openPlayer(v,titleButton),'club-video-title');titleButton.setAttribute('aria-label','Смотреть: '+v.title);title.append(titleButton);body.append(title);
+   const description=v.description||'';
+   if(description){
+    const summary=description.length>500?description.slice(0,500).replace(/\s+\S*$/,'')+'…':description;
+    body.append(el('p',summary,'club-video-description'));
+    if(description.length>500)body.append(btn('Подробнее →',()=>openPlayer(v,open),'club-video-more'));
+   }
+   card.append(open,body);
    if(admin){const actions=el('div',null,'club-video-actions');actions.append(btn('Редактировать',()=>openForm(v),'club-video-small'),btn('Удалить',()=>void removeVideo(v),'club-video-small club-video-danger'));card.append(actions)}
    grid.append(card);
   }
