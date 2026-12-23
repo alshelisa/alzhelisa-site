@@ -15,6 +15,8 @@ const button=(label,onClick,cls='ghost')=>{const b=el('button',label,cls);b.type
 const field=(name,input)=>{const n=el('label',name);n.append(input);return n};
 const input=(value='',type='text')=>{const e=el('input');e.type=type;e.value=value;e.autocomplete='off';e.spellcheck=false;return e};
 const normalPhone=p=>{const d=String(p||'').replace(/\D/g,'');return d.length===10?'+7'+d:/^[78]\d{10}$/.test(d)?'+7'+d.slice(1):''};
+const displayLogin=m=>m?.displayLogin??m?.login??'';
+const validDisplayLogin=s=>/^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$/.test(s);
 const profileName=p=>[p.lastName,p.name,p.patronymic].filter(Boolean).join(' ');
 const nameProjection=p=>({firstName:p.name,lastName:p.lastName||'',middleName:p.patronymic||''});
 const invited=m=>!!m&&(m.invitedAt!=null||!('clientId' in m));
@@ -179,7 +181,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    const display=p?profileName(p):fullName(m),row=button(null,()=>p?api.open(p.id,'members'):void linkLegacy(m));
    const who=el('span',null,'client-list-identity'),title=el('strong',null,'client-name-with-crown');title.append(document.createTextNode(display));if(active(m))title.append(clubCrown());
    who.append(title,el('small',p?p.phone:'Связать с общей карточкой'));
-   const end=el('span',null,'client-list-revenue');end.append(el('strong',memberStatus(m)),el('small',m.login+' · '+clubRoleLabels[clubRole(m)]));row.append(el('span',display.slice(0,1).toUpperCase(),'client-avatar'),who,end,el('span','›','client-list-arrow'));list.append(row);
+   const end=el('span',null,'client-list-revenue');end.append(el('strong',memberStatus(m)),el('small',displayLogin(m)+' · '+clubRoleLabels[clubRole(m)]));row.append(el('span',display.slice(0,1).toUpperCase(),'client-avatar'),who,end,el('span','›','client-list-arrow'));list.append(row);
   }
   memberList.replaceChildren(list);
  }
@@ -214,7 +216,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   roleSelect.onchange=()=>{d.roleChoice=roleSelect.value===clubRole(m)?null:roleSelect.value;roleSave.disabled=d.roleChoice==null};
   const roleRow=el('div',null,'club-role-row');roleRow.append(field('Уровень доступа',roleSelect),roleSave);root.append(roleRow);
   }
-  const edit=d.edit,login=input(edit?.login??m?.login??d.login),password=input(edit?.password??d.password);
+  const edit=d.edit,login=input(edit?.login??(m?displayLogin(m):d.login)),password=input(edit?.password??d.password);
   login.maxLength=32;login.placeholder='Латиница, цифры, . _ -';login.disabled=d.busy||!!m&&!edit;login.oninput=()=>{if(edit)edit.login=login.value;else d.login=login.value;d.dirty=true};
   password.inputMode='numeric';password.maxLength=edit?128:m?128:7;password.placeholder=m?'Пароль':'Нажмите кнопку генерации';password.readOnly=!edit&&(!m||d.secretState!=='missing');password.disabled=d.busy;
   if(edit||m&&d.secretState==='missing'){password.inputMode=edit?'numeric':'text';password.placeholder=edit?'Введите пароль или сгенерируйте':'Ранее назначенный пароль';password.oninput=()=>{if(edit)edit.password=password.value;else d.password=password.value;d.dirty=true}}
@@ -231,7 +233,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    if(!m||d.secretState==='missing'){const save=button('Сохранить',()=>void (m?saveLegacyPassword(d,m):saveAccount(d)),'' );save.disabled=d.busy;actions.append(save)}
    if(!m&&!linkedApplication){const cancel=button('Отмена',()=>{if(d.dirty&&!confirm('Отменить создание аккаунта без сохранения?'))return;d.inviteOpen=false;d.login='';d.password='';d.dirty=false;d.message='';drawCard(d)});cancel.disabled=d.busy;actions.append(cancel)}
    if(m){
-    const editButton=button('Редактировать',()=>{d.roleChoice=null;d.edit={login:m.login,password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'После сохранения прежние данные для входа перестанут действовать.':'Назначьте новый пароль. Старый пароль знать не нужно.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
+    const editButton=button('Редактировать',()=>{d.roleChoice=null;d.edit={login:displayLogin(m),password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'Если изменить только регистр букв, пароль останется прежним.':'Можно изменить регистр логина без пароля или назначить новый пароль.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
     const create=button('Создать приглашение',()=>void createInvitation(d,m),'');create.disabled=d.busy||d.secretState!=='ready';actions.append(create);
     if(invited(m)){const access=button(m.active?'Заблокировать':'Восстановить доступ',()=>void changeAccess(d,m),m.active?'danger':'ghost');access.disabled=d.busy;actions.append(access)}
    }
@@ -253,8 +255,8 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
  }
  async function saveAccount(d){
   if(!allowed()||d.busy||busy||byClient(d.id))return;
-  const login=normalizeLogin(d.login),password=d.password;
-  if(!validLogin(login)||!validClubPassword(password)){d.message='Введите логин (латиница, 3–32 символа) и сгенерируйте 7 цифр.';drawCard(d);return}
+  const shownLogin=d.login.trim(),login=normalizeLogin(shownLogin),password=d.password;
+  if(!validDisplayLogin(shownLogin)||!validLogin(login)||!validClubPassword(password)){d.message='Введите логин (латиница, 3–32 символа) и сгенерируйте 7 цифр.';drawCard(d);return}
   const token=epoch,app=selectedApp(d.id);
   d.busy=busy=true;d.message='Создаю аккаунт…';drawCard(d);
   let created=null,committed=false,record=null;
@@ -267,7 +269,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    if(!allowed()||token!==epoch)throw Error('Сеанс изменился.');
    created=(await createUserWithEmailAndPassword(provisionAuth,loginEmail(login),password)).user;
    const sealed=await sealClubSecret(key,password,secretContext(d.id,created.uid));
-   record={...nameProjection(profile.data()),login,role:'member',active:false,applicationId:app?.id||'',clientId:d.id,invitedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+   record={...nameProjection(profile.data()),login,displayLogin:shownLogin,role:'member',active:false,applicationId:app?.id||'',clientId:d.id,invitedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    await runTransaction(db,async tx=>{
     const [p,l,m,r]=await Promise.all([tx.get(clientRef(d.id)),tx.get(linkRef(d.id)),tx.get(memberRef(created.uid)),tx.get(route)]);
     const a=app?await tx.get(appRef(app.id)):null;
@@ -281,7 +283,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    if(!committed)d.message=e.code==='auth/email-already-in-use'?'Этот логин уже занят. Выберите другой.':e.message||'Не удалось сохранить аккаунт.';
   }finally{try{await signOut(provisionAuth)}catch{};busy=false;d.busy=false}
   if(token!==epoch||d!==draft)return;
-  if(committed){d.dirty=false;d.login=login;d.password=password;d.secretState='ready';d.loadedUid=created.uid;d.loadedVersion=vaultVersion;d.message='Аккаунт сохранён. Для открытия доступа создайте приглашение.';updateLocal({...record,id:created.uid,createdAt:null,updatedAt:null})}
+  if(committed){d.dirty=false;d.login=shownLogin;d.password=password;d.secretState='ready';d.loadedUid=created.uid;d.loadedVersion=vaultVersion;d.message='Аккаунт сохранён. Для открытия доступа создайте приглашение.';updateLocal({...record,id:created.uid,createdAt:null,updatedAt:null})}
   drawCard(d);
  }
  async function saveLegacyPassword(d,m){
@@ -294,15 +296,34 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   }catch(e){d.message=e.code?.startsWith('auth/')?'Не удалось проверить ранее назначенный пароль.':e.message||'Не удалось сохранить пароль.'}
   finally{try{await signOut(provisionAuth)}catch{};busy=d.busy=false;if(token===epoch&&draft===d)drawCard(d)}
  }
+ // Case-only updates are cosmetic and never reset an Auth UID or its password.
+ async function saveDisplayLogin(d,m,shownLogin){
+  if(shownLogin===displayLogin(m)){
+   d.edit=null;d.dirty=false;d.message='Данные не изменились.';drawCard(d);
+   if(d.secretState==='loading'){d.loadedUid=null;d.secretState='idle';loadPassword(d)}
+   return;
+  }
+  const token=epoch;d.busy=busy=true;d.message='Сохраняю написание логина…';drawCard(d);
+  try{
+   await runTransaction(db,async tx=>{
+    const [s,l]=await Promise.all([tx.get(memberRef(m.id)),tx.get(linkRef(d.id))]);
+    if(!s.exists()||!l.exists()||l.data().memberUid!==m.id||s.data().clientId!==d.id||s.data().replacedBy||s.data().login!==m.login||displayLogin(s.data())!==displayLogin(m))throw Error('Данные изменились. Откройте карточку заново.');
+    tx.update(memberRef(m.id),{displayLogin:shownLogin,updatedAt:serverTimestamp()});
+   });
+   if(token===epoch&&draft===d){d.edit=null;d.dirty=false;d.login=shownLogin;d.message='Написание логина сохранено. Пароль и доступ не изменились.';updateLocal({...byClient(d.id),id:m.id,displayLogin:shownLogin})}
+  }catch(e){if(token===epoch&&draft===d)d.message=e.message||'Не удалось изменить написание логина.'}
+  finally{busy=d.busy=false;if(token===epoch&&draft===d){drawCard(d);if(!d.edit&&d.secretState==='loading'){d.loadedUid=null;d.secretState='idle';loadPassword(d)}}}
+ }
  // Any credential reset is an atomic switch to a newly provisioned Auth UID.
  // The shared client, club membership and invitation date remain intact.
  // A random internal suffix allows the same visible login to be retained without
  // knowing the old password; public lookup exposes only this opaque suffix.
  async function saveEditedCredentials(d,m){
   if(!allowed()||d.busy||busy||!d.edit||!m)return;
-  const login=normalizeLogin(d.edit.login),password=d.edit.password,oldPassword=d.secretState==='ready'?d.password:'';
-  if(!validLogin(login)||(!oldPassword||password!==oldPassword)&&!validClubPassword(password)){d.message='Логин: 3–32 символа латиницей. Назначьте пароль из 7 цифр.';drawCard(d);return}
-  if(login===m.login&&oldPassword&&password===oldPassword){d.edit=null;d.dirty=false;d.message='Данные не изменились.';drawCard(d);return}
+  const shownLogin=d.edit.login.trim(),login=normalizeLogin(shownLogin),password=d.edit.password,oldPassword=d.secretState==='ready'?d.password:'';
+  if(!validDisplayLogin(shownLogin)||!validLogin(login)){d.message='Логин: 3–32 символа латиницей.';drawCard(d);return}
+  if(login===m.login&&password===oldPassword){await saveDisplayLogin(d,m,shownLogin);return}
+  if((!oldPassword||password!==oldPassword)&&!validClubPassword(password)){d.message='Назначьте пароль из 7 цифр.';drawCard(d);return}
   d.busy=busy=true;d.message='Сохраняю новые данные…';drawCard(d);
   const token=epoch,sameLogin=login===m.login,suffix=sameLogin?newAuthSuffix():'';
   let replacement=null,committed=false,updated=null,retired=null;
@@ -326,7 +347,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
     if(previousRoute.exists()&&previousRoute.data().suffix!==old.authSuffix)throw Error('Данные входа уже изменились. Откройте карточку заново.');
     if(a?.exists()&&a.data().status==='approved'&&a.data().memberUid!==m.id)throw Error('Заявка уже связана с другим аккаунтом.');
     const {replacedBy,authSuffix,...copy}=old;
-    updated={...copy,login,...(suffix?{authSuffix:suffix}:{}),updatedAt:serverTimestamp()};retired={...old,active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()};
+    updated={...copy,login,displayLogin:shownLogin,...(suffix?{authSuffix:suffix}:{}),updatedAt:serverTimestamp()};retired={...old,active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()};
     tx.set(memberRef(replacement.uid),updated);
     tx.update(memberRef(m.id),{active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()});
     tx.update(linkRef(d.id),{memberUid:replacement.uid});
@@ -351,8 +372,8 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   if(token!==epoch||draft!==d)return;
   if(committed){
    const newId=replacement.uid;
-   members=members.filter(x=>x.id!==m.id&&x.id!==newId).concat({id:m.id,...(retired||m),active:false,replacedBy:newId},{...(updated||m),id:newId,login});
-   d.loadedUid=newId;d.edit=null;d.dirty=false;d.login=login;d.password=password;d.secretState='ready';d.loadedVersion=vaultVersion;d.message='Данные изменены. Можно создать новое приглашение.';
+   members=members.filter(x=>x.id!==m.id&&x.id!==newId).concat({id:m.id,...(retired||m),active:false,replacedBy:newId},{...(updated||m),id:newId,login,displayLogin:shownLogin});
+   d.loadedUid=newId;d.edit=null;d.dirty=false;d.login=shownLogin;d.password=password;d.secretState='ready';d.loadedVersion=vaultVersion;d.message='Данные изменены. Можно создать новое приглашение.';
    renderMembers();renderApplications();api?.changed?.();
   }
   drawCard(d);
@@ -362,7 +383,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   d.busy=busy=true;d.message='Формирую приглашение…';drawCard(d);
   const token=epoch;let blobs;
   try{
-   blobs=await buildClubInvitation(m.login,d.password);
+   blobs=await buildClubInvitation(displayLogin(m),d.password);
    if(token!==epoch||!allowed())throw Error('Сеанс изменился.');
    if(!invited(m)){
     await runTransaction(db,async tx=>{
@@ -376,7 +397,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
     const persisted=await getDocFromServer(memberRef(m.id));if(persisted.exists())updateLocal({id:m.id,...persisted.data()});
    }
    if(token!==epoch||draft!==d)return;
-   invitationDialog=showClubInvitation(blobs,m.login);d.message='Приглашение создано.'+(m.active===false&&invited(m)?' Доступ остаётся заблокированным.':'');
+   invitationDialog=showClubInvitation(blobs,displayLogin(m));d.message='Приглашение создано.'+(m.active===false&&invited(m)?' Доступ остаётся заблокированным.':'');
   }catch(e){d.message=e.message||'Не удалось создать приглашение.'}
   finally{busy=d.busy=false;if(token===epoch&&draft===d)drawCard(d)}
  }
