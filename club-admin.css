@@ -24,3 +24,19 @@
 #adminView #clubSubnav{padding-top:0}
 #clubPanel .club-admin-phone{color:var(--muted);font-size:13px;font-weight:inherit;text-decoration:none}
 @media(max-width:700px){#adminView .admin-workspaces{gap:8px;margin-bottom:13px}#adminView .admin-workspaces button{min-height:46px;padding:9px 6px;font-size:clamp(12px,3.4vw,16px);flex-wrap:wrap}#adminView #clubSubnav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Shared client card: club status, protected credentials and invitation. */
+.club-crown{width:29px;height:19px;color:var(--gold);vertical-align:middle;flex:0 0 auto}
+.client-name-with-crown{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
+.club-card-panel h3{color:var(--gold);font:500 27px/1.2 'Cormorant Garamond',Georgia,serif;margin:0 0 6px}
+.club-card-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:15px 0}
+.club-password-row{display:flex;align-items:stretch;gap:6px;width:100%;min-width:0}
+.club-password-row input{min-width:0;flex:1}
+.club-password-generate{width:43px;min-width:43px;height:43px;border-radius:9px;padding:0;font-size:25px;line-height:1;color:var(--gold);background:#332114}
+.club-vault-unlock{display:flex;align-items:end;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.club-vault-unlock label{flex:1;min-width:0}
+.club-card-panel .actions{justify-content:flex-start}
+.club-invitation-dialog{width:min(95vw,850px);max-height:93dvh;overflow:auto}
+.club-invitation-dialog img{width:100%;display:block;margin:16px 0;border-radius:8px}
+.club-download{display:inline-flex;align-items:center;border-radius:30px;padding:10px 18px;border:1px solid var(--gold2);background:#392619;color:var(--text);text-decoration:none}
+@media(max-width:650px){.club-card-fields{grid-template-columns:1fr}.club-vault-unlock{flex-wrap:wrap}.club-vault-unlock label{flex:1 0 100%}.club-card-panel .actions>*{max-width:100%}}

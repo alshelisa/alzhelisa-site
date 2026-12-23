@@ -95,7 +95,7 @@ export function clientPanel(env){
  const host=env.host,listTools=env.tools,search=env.search,sort=env.sort;
  const clientCol=collection(db,'clients'),linkCol=collection(db,'clientLinks');
  let profiles=new Map(),links=new Map(),stops=[],detailStop=null,detailData=null;
- let current=null,tab='overview',stateFilter='completed',kindFilter='all',generation=0,active=false;
+ let current=null,tab='overview',workspace='salon',clubOrigin='members',stateFilter='completed',kindFilter='all',generation=0,active=false;
  let serverProfiles=false,serverLinks=false,loadError='',dialog=null,leavePrompt=null,pendingDb=false;
  const authenticated=()=>env.authorized();
  const usable=()=>authenticated()&&serverProfiles&&serverLinks;
@@ -138,7 +138,7 @@ export function clientPanel(env){
  function requestLeave(proceed){
   if(!authenticated())return;
   const d=dialog;
-  if(!d){proceed();return;}
+  if(!d){if(tab==='club'&&env.club)env.club.requestLeave(proceed);else proceed();return;}
   // Create/link dialogs are modal and keep their own cancel buttons.
   if(!d.inline||d.lock||leavePrompt)return;
   if(values(d)===d.initial){dismiss(null);proceed();return;}
@@ -200,7 +200,7 @@ export function clientPanel(env){
   if(leavePrompt){leavePrompt.close();leavePrompt=null;}
   if(dialog)dismiss(null);env.editor.replaceChildren();
   profiles.clear();links.clear();search.value='';if(sort)sort.value='name';serverProfiles=serverLinks=false;
-  current=null;tab='overview';stateFilter='completed';kindFilter='all';detailData=null;active=false;loadError='';pendingDb=false;
+  current=null;tab='overview';workspace='salon';clubOrigin='members';stateFilter='completed';kindFilter='all';detailData=null;active=false;loadError='';pendingDb=false;
   host.replaceChildren();
  }
  function start(){
@@ -216,24 +216,25 @@ export function clientPanel(env){
      if(dest==='profile'){profiles=data;serverProfiles=true;}else{links=data;serverLinks=true;}
      if(usable())loadError='';
     }
-    if(active)render();env.onLinks?.();
+    if(active)render();env.onLinks?.();env.club?.onClients();
    },()=>{
     if(startGen!==generation)return;
     loadError='Раздел «Клиенты» недоступен. Проверьте соединение и правила доступа.';
     if(dest==='profile'){serverProfiles=false;profiles.clear();}else{serverLinks=false;links.clear();}
-    if(active)render();env.onLinks?.();
+    if(active)render();env.onLinks?.();env.club?.onClients();
    });
   }
   stops.push(watch(clientCol,'profile'),watch(linkCol,'link'));
  }
- function view(id){
+ function view(id,options={}){
   if(!authenticated())return;
-  if(id&&profiles.has(id)){current=id;tab='overview';stateFilter='completed';kindFilter='all';}
-  env.show();render();setDetail();
+  if(id&&profiles.has(id)){current=id;tab=options.tab||'overview';workspace=options.workspace||'salon';clubOrigin=options.origin||'members';stateFilter='completed';kindFilter='all';}
+  env.show(workspace,clubOrigin);render();setDetail();
   host.querySelector('h2')?.focus({preventScroll:true});
  }
  function all(){
-  current=null;tab='overview';setDetail();render();
+  const origin=clubOrigin,fromClub=workspace==='club';
+  current=null;tab='overview';workspace='salon';setDetail();if(fromClub){env.returnClub(origin);return}render();
   search.focus();
  }
  function tabTo(name){tab=name;setDetail();render();host.querySelector('[aria-current="page"]')?.focus();}
@@ -264,10 +265,10 @@ export function clientPanel(env){
   }
   return linked;
  }
- function profileEditor({existing=null,source=null,expected=null,showSaved=false}={}){
+ function profileEditor({existing=null,source=null,prefill=null,expected=null,showSaved=false}={}){
   const subject=existing?'Редактировать карточку':'Новая карточка клиента';
   const d=modal(subject,!!existing&&!source),form=el('form',null,'client-fields');
-  const name=input('text',existing?.name??source?.name??'',100),phone=input('tel',existing?.phone??source?.phone??'',32),birth=input('date',existing?.birth??'');
+  const name=input('text',existing?.name??source?.name??prefill?.name??'',100),phone=input('tel',existing?.phone??source?.phone??prefill?.phone??'',32),birth=input('date',existing?.birth??'');
   attachPhoneMask(phone);
   const lastName=input('text',existing?.lastName??'',100),patronymic=input('text',existing?.patronymic??'',100);
   name.required=phone.required=true;birth.max=new Date().toISOString().slice(0,10);
@@ -290,9 +291,9 @@ export function clientPanel(env){
    action(d,async()=>{
     const id=existing?.id||doc(clientCol).id,seq=generation;
     if(source)return writeLink(source,id,{expected,profile:data});
-    if(existing)await setDoc(ref(id),{...data,updatedAt:serverTimestamp()},{merge:true});
+    if(existing){if(env.club)await env.club.saveProfile(id,data);else await setDoc(ref(id),{...data,updatedAt:serverTimestamp()},{merge:true});}
     else await setDoc(ref(id),{...data,pin:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
-    if(seq===generation&&authenticated())profiles.set(id,{...existing,...data,pin:existing?.pin??'',id});
+    if(seq===generation&&authenticated()){profiles.set(id,{...existing,...data,pin:existing?.pin??'',id});env.club?.onClients();}
     return id;
    },id=>{if(showSaved)view(id);else if(active)render();});
   };
@@ -339,6 +340,20 @@ export function clientPanel(env){
    dismiss(null);
    next=profileEditor({source,expected});
   };
+  return d.result.then(id=>next||id);
+ }
+ // Club applications reuse the same client catalog and profile editor, but
+ // keep their linkage in the club transaction, not the salon's clientLinks.
+ function pickClub(source={}){
+  if(!usable())return Promise.resolve(null);
+  const d=modal('Выбрать карточку клиента'),candidate=clientPhone(source.phone),txt=input('search','',100),results=el('div',null,'client-picker-well'),hint=el('p',null,'client-sub');
+  txt.placeholder='Поиск по ФИО или телефону';d.content.append(el('p',[source.name,source.phone?phoneLabel(source.phone):''].filter(Boolean).join(' · ')||'Выберите клиентку или создайте новую карточку.'),field('Поиск карточки',txt),hint,results);
+  function fill(){const term=txt.value.trim(),entries=[...profiles.values()].filter(c=>term?matches(c,term):candidate?clientPhone(c.phone)===candidate:true).sort(compareClients);hint.textContent=term?'Найдено: '+entries.length:candidate?'Совпадений по телефону: '+entries.length:'Карточек: '+entries.length;results.replaceChildren();
+   for(const c of entries.slice(0,40)){const item=el('div',null,'client-match'),data=el('div');data.append(el('strong',fullClientName(c)),el('div',phoneLabel(c.phone),'client-sub'));item.append(data,btn('Выбрать',()=>{if(candidate&&clientPhone(c.phone)!==candidate&&!confirm('Номер телефона отличается от заявки. Привязать выбранную карточку?'))return;dismiss(c.id)}));results.append(item)}
+   if(entries.length>40)results.append(el('p','Уточните поиск.','msg'));
+  }
+  txt.oninput=fill;fill();const actions=el('div',null,'actions');let next=null;
+  actions.append(btn('Отмена',()=>dismiss(null)),btn('Создать карточку',()=>{dismiss(null);next=profileEditor({prefill:source})},''));d.content.append(actions);
   return d.result.then(id=>next||id);
  }
  function addControl(host,kind,d){
@@ -593,7 +608,7 @@ export function clientPanel(env){
    const list=el('div',null,'client-list');
    for(const entry of filtered){
     const button=btn(null,()=>view(entry.id));
-    const displayName=fullClientName(entry),other=el('span',null,'client-list-identity');other.append(el('strong',displayName),el('small',phoneLabel(entry.phone)));
+    const displayName=fullClientName(entry),other=el('span',null,'client-list-identity'),title=el('strong',null,'client-name-with-crown');title.append(document.createTextNode(displayName));if(env.club?.active(entry.id))title.append(env.clubCrown());other.append(title,el('small',phoneLabel(entry.phone)));
     const revenue=el('span',null,'client-list-revenue');
     revenue.append(el('strong',stats?money((stats.get(entry.id)?.cents??0)/100):'—'),el('small','Поступления'));
     const arrow=el('span','›','client-list-arrow');arrow.setAttribute('aria-hidden','true');
@@ -602,16 +617,16 @@ export function clientPanel(env){
    }
    host.append(list);return;
   }
-  host.append(btn('‹ Все клиенты',()=>requestLeave(all)));
+  host.append(btn(workspace==='club'?(clubOrigin==='applications'?'‹ К заявкам':'‹ К участницам'):'‹ Все клиенты',()=>requestLeave(all)));
   const panel=el('div',null,'client-profile-head'),who=el('div',null,'client-who'),nameBlock=el('div');
-  const displayName=fullClientName(p),name=el('h2',displayName);name.tabIndex=-1;
+  const displayName=fullClientName(p),name=el('h2',null,'client-name-with-crown');name.append(document.createTextNode(displayName));if(env.club?.active(p.id))name.append(env.clubCrown());name.tabIndex=-1;
   nameBlock.append(name,el('p',phoneLabel(p.phone)+(p.birth?' · Дата рождения: '+born(p.birth):''),'client-sub'));
   who.append(el('span',initials(displayName),'client-avatar'),nameBlock);
   const controls=el('div',null,'actions');const call=el('a','Позвонить','ghost');call.href='tel:'+p.phone;
   controls.append(call,btn('Редактировать',()=>requestLeave(()=>profileEditor({existing:p}))),btn('Записать',()=>requestLeave(()=>env.book({...p,name:displayName})),''));
   panel.append(who,controls);host.append(panel);
   const tabs=el('nav',null,'client-tabs');tabs.setAttribute('aria-label','Вкладки карточки клиента');
-  for(const [key,label] of [['overview','Обзор'],['history','История'],['health','Здоровье'],['notes','Заметки']]){
+  for(const [key,label] of [['overview','Обзор'],['history','История'],['health','Здоровье'],['notes','Заметки'],...(env.club?[['club','Клуб']]:[])]){
    const button=btn(label,()=>{if(key!==tab)requestLeave(()=>tabTo(key));},key===tab?'ghost active':'ghost');
    if(key===tab)button.setAttribute('aria-current','page');tabs.append(button);
   }
@@ -619,6 +634,7 @@ export function clientPanel(env){
   if(dialog?.inline)return;
   if(tab==='health')host.append(health(p.id));
   else if(tab==='notes')host.append(notes(p.id,p));
+  else if(tab==='club')host.append(env.club.card(p));
   else{
    const h=historyData(p.id);
    if(env.sourcesPending())host.append(el('p','История может быть неполной, пока загружаются записи, курсы и сертификаты.','client-sub'));
@@ -628,7 +644,7 @@ export function clientPanel(env){
  search.addEventListener('input',render);
  sort?.addEventListener('change',render);
  env.add.onclick=()=>profileEditor({showSaved:true});
- return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave,
+ return {addControl,afterAction,linkId,start,reset,sections,render,view,all,requestLeave,salon:()=>{workspace='salon';clubOrigin='members';if(active)render()},pickClub,createClub:source=>profileEditor({prefill:source}),catalog:()=>({ready:usable(),profiles:[...profiles.values()]}),
   birthdays:day=>authenticated()&&serverProfiles?birthdaysOnDay(profiles.values(),day):[]
  };
 }

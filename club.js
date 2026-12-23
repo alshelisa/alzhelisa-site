@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { attachPhoneMask, validPhone } from './phone.js';
-import { loginEmail, validLogin, validName, activeMember } from './club-model.js';
+import { loginEmail, validLogin, validName, activeMember } from './club-model.js?v=2';
 const memberApp=initializeApp(app.options,'alzhelisa-club');
 const auth=getAuth(memberApp), db=getFirestore(memberApp);
 const $=id=>document.getElementById(id),login=$('clubLogin'),apply=$('clubApply'),toggle=$('clubApplyToggle'),gate=$('clubGate'),member=$('clubMember'),loginBtn=$('clubSignIn');
