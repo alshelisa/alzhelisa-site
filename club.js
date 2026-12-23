@@ -2,7 +2,7 @@ import { app } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import {mountClubChat} from './club-chat.js';
+import {mountClubChat} from './club-chat.js?v=2';
 import {mountClubVideos} from './club-videos.js?v=2';
 import { attachPhoneMask, validPhone } from './phone.js';
 import { loginEmail, loginRouteId, validLogin, validName, activeMember, clubRole, clubRoleLabels, clubCanEdit, clubCanManage } from './club-model.js?v=4';
