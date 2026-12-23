@@ -11,8 +11,8 @@ button{color:var(--text);font:500 18px/1.25 var(--serif);min-height:45px;border-
 #clubGate{background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;padding:0;transition:none}
 #clubGate[data-mode="entrance"]{background:transparent;border:0;box-shadow:none;backdrop-filter:none;padding:15px 0 0}
 .club-stage{position:relative}#clubLoginStage,#clubApply{width:min(100%,310px);margin-inline:auto}
-.club-stage.stage-exit{animation:club-exit .50s cubic-bezier(.35,.05,.45,1) both;pointer-events:none}
-.club-stage.stage-enter .stage-item{animation:club-appear 1s cubic-bezier(.22,.61,.36,1) both;animation-delay:calc(var(--i,0) * 205ms)}
+.club-stage.stage-exit{animation:club-exit .85s cubic-bezier(.35,.05,.45,1) both;pointer-events:none}
+.club-stage.stage-enter .stage-item{animation:club-appear 1.15s cubic-bezier(.22,.61,.36,1) both;animation-delay:calc(var(--i,0) * 245ms)}
 @keyframes club-exit{from{opacity:1;transform:translateY(0)}to{opacity:0;transform:translateY(-5px)}}
 @keyframes club-appear{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
 .club-start-button{display:inline-flex;align-items:center;justify-content:center;gap:16px;white-space:nowrap;width:min(100%,365px);padding:14px 20px;min-height:66px;font:500 clamp(25px,5vw,34px)/1.15 var(--serif);color:#fff0d6;border:2px solid #e9962e;background:radial-gradient(ellipse at 50% 0%,#bb6b22 0%,#814411 45%,#472309 95%);box-shadow:0 0 26px #e995344f,inset 0 1px 3px #ffe1a9,inset 0 -1px 3px #ffc269;position:relative;isolation:isolate;overflow:hidden}
@@ -26,7 +26,15 @@ button{color:var(--text);font:500 18px/1.25 var(--serif);min-height:45px;border-
 footer{border-top:1px solid #c98b3c24;text-align:center;padding:15px;color:var(--muted);font-size:11px}noscript{text-align:center}
 @media(max-width:800px){.club-content{padding-bottom:26px}.club-gate{padding:20px 24px}.club-hero{max-height:64vh;object-fit:cover;object-position:center}.club-top-name{font-size:9px}}
 @media(max-width:420px){.club-top{padding:10px 12px;min-height:50px}.back{font-size:16px}.club-top-name{max-width:130px}.club-content{width:min(calc(100% - 32px),350px)}.club-gate{padding:19px 16px}.club-hero{max-height:none;object-fit:contain}.club-form{gap:8px}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){
+*,*::before,*::after{animation:none!important;transition:none!important}
+/* Preserve a gentle opacity-only fade; no movement for reduced-motion users. */
+.club-stage.stage-exit{animation:club-fade-out .65s ease both!important}
+.club-stage.stage-enter .stage-item{animation:club-fade-in .8s ease both!important;animation-delay:calc(var(--i,0) * 150ms)!important}
+}
+@keyframes club-fade-out{from{opacity:1}to{opacity:0}}
+@keyframes club-fade-in{from{opacity:0}to{opacity:1}}
+
 
 /* Dim, compact controls readable against the dark central artwork. */
 #clubGate .club-primary,#clubGate .club-outline{min-height:40px;padding:7px 15px}

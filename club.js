@@ -30,9 +30,10 @@ function revealStage(next,focus=false){
   if(focus&&next==='login')login.elements.login.focus({preventScroll:true});
   if(focus&&next==='application')name.focus({preventScroll:true});
  };
- if(reducedMotion()){finish();return}
  old.classList.remove('stage-enter');old.classList.add('stage-exit');
- setTimeout(finish,510);
+ let timeout;const complete=e=>{if(e&&e.target!==old)return;old.removeEventListener('animationend',complete);clearTimeout(timeout);finish()};
+ old.addEventListener('animationend',complete);
+ timeout=setTimeout(complete,reducedMotion()?760:960);
 }
 enter.addEventListener('click',e=>revealStage('login',e.detail===0));
 $('clubBackToEntrance').addEventListener('click',()=>{if(!loginBusy){login.elements.password.value='';loginMsg('');revealStage('entrance')}});
