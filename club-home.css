@@ -178,9 +178,16 @@ body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:
 .club-avatar-file-label input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .club-avatar-controls .club-chat-status{width:100%;text-align:left}
 @media(max-width:800px){
- .club-chat-section{height:calc(100dvh - 119px);min-height:365px;max-height:none;gap:9px}
- .club-chat-banner{min-height:86px;padding:10px 14px;border-radius:13px;background-size:auto,auto 210%}
- .club-chat-banner h2{font-size:clamp(26px,6.5vw,34px)}.club-chat-banner p{font-size:clamp(17px,4.5vw,23px)}
+ /* Mobile conversation fills the visible viewport; the variable-height
+    header participates in layout instead of being subtracted as a guess. */
+ .club-dashboard:has(.club-chat-section:not([hidden])){display:flex;flex-direction:column;height:100vh;height:100dvh;min-height:0;overflow:hidden}
+ .club-dashboard:has(.club-chat-section:not([hidden])) .club-dash-header{flex:none}
+ .club-dashboard:has(.club-chat-section:not([hidden])) .club-dash-shell{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;margin:0 auto;padding-top:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+ .club-dashboard:has(.club-chat-section:not([hidden])) .club-dash-footer{display:none}
+ .club-chat-section{flex:1 1 auto;height:auto;min-height:0;max-height:none;gap:0}
+ .club-chat-banner{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .club-chat-panel{flex:1 1 auto;min-height:0}
+ .club-chat-composer{flex:0 0 auto}
  .club-chat-panel{padding:8px 9px;border-radius:13px;gap:6px}
  .club-chat-pin{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 7px;padding:6px 8px;font-size:16px}
  .club-chat-pin #clubChatPinText{grid-column:2/-1;border:0;padding-left:0}.club-chat-pin strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
