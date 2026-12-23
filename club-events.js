@@ -56,10 +56,17 @@ export function mountClubEvents({db,root}){
   for(const c of [{id:'',name:'Все публикации'},...categories]){const b=btn(c.name,()=>{filter=c.id;status.textContent='';render()},'club-video-filter');b.setAttribute('aria-pressed',String(filter===c.id));bar.append(b)}
   const shown=posts.filter(p=>!filter||p.categoryId===filter);if(!shown.length){empty.hidden=false;emptyText.textContent='Публикаций пока нет.';return}
   for(const v of shown){
-   const card=el('article',null,'club-event-card'),photo=el('div',null,'club-event-cover'),src=photoSrc(safePhotos(v.photos)[0])||demoCover(v);
+   const card=el('article',null,'club-event-card'),images=safePhotos(v.photos),src=photoSrc(images[0])||demoCover(v);
+   const photo=btn(null,()=>openDetail(v,photo),'club-event-cover');
+   photo.setAttribute('aria-label','Открыть публикацию: '+v.title);
    if(src)addImage(photo,src);
-   const body=el('div',null,'club-event-body'),open=btn('Подробнее →',()=>openDetail(v,open),'club-event-open');
-   body.append(meta(v),el('h3',v.title),el('p',v.description,'club-event-summary'),open);card.append(photo,body);
+   if(images.length>1)photo.append(el('span','+'+(images.length-1)+' фото','club-event-count'));
+   const body=el('div',null,'club-event-body'),description=String(v.description||'');
+   const long=description.length>500;
+   const short=long?description.slice(0,500).replace(/\s+\S*$/,'').trim()+'…':description;
+   body.append(el('h3',v.title),el('p',short,'club-event-summary'));
+   if(long){const open=btn('Читать далее →',()=>openDetail(v,open),'club-event-open');body.append(open)}
+   card.append(meta(v),photo,body);
    if(admin){const actions=el('div',null,'club-event-actions');const edit=btn('Редактировать',()=>openForm(v),'club-video-small');const del=btn('Удалить',()=>void remove(v),'club-video-small club-video-danger');edit.disabled=del.disabled=busy;actions.append(edit,del);card.append(actions)}
    grid.append(card);
   }
