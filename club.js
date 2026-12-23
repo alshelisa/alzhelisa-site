@@ -42,8 +42,45 @@ back.addEventListener('click',e=>{if(!applyBusy)revealStage('login',e.detail===0
 setStage('entrance',true);
 function msg(el,value,error=false){el.textContent=value;el.classList.toggle('error',error)}
 const loginMsg=(v,e)=>msg($('clubLoginMessage'),v,e),applyMsg=(v,e)=>msg($('clubApplyMessage'),v,e);
-function closeMember(){gate.hidden=false;member.hidden=true;$('clubMemberName').textContent=''}
-function revealMember(data){gate.hidden=true;member.hidden=false;$('clubMemberName').textContent=data.firstName?('Рады вам, '+data.firstName+'!'):'';login.reset();loginMsg('');apply.reset();phone.value='+7';setStage('entrance',false)}
+// Private sections are distinct hash-routed pages inside the verified member
+// shell. No personal data or protected content is included in the public HTML.
+const pageTitles={home:'Главная',videos:'Видеотека',events:'События клуба',chat:'Общение',profile:'Личный кабинет'};
+const publicNodes=[$('clubPublicTop'),$('clubPublicPicture'),$('clubPublicContent'),$('clubPublicFooter')].filter(Boolean);
+const privatePages=[...member.querySelectorAll('[data-club-page]')];
+const navLinks=[...member.querySelectorAll('[data-club-nav]')];
+let memberVerified=false;
+function requestedPage(){const key=location.hash.slice(1);return Object.hasOwn(pageTitles,key)?key:'home'}
+function renderMemberPage(scroll=false){
+ if(!memberVerified||member.hidden)return;
+ const key=requestedPage();
+ for(const section of privatePages)section.hidden=section.dataset.clubPage!==key;
+ for(const link of navLinks){if(link.dataset.clubNav===key)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
+ document.title=pageTitles[key]+' · Alzhelisa — Женский клуб';
+ if(scroll)window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',()=>renderMemberPage(true));
+function renderMemberData(data){
+ const first=String(data.firstName||'').trim();
+ $('clubMemberName').textContent=first?'Добро пожаловать, '+first+'!':'Добро пожаловать в клуб!';
+ $('clubProfileName').textContent=first||'—';
+ const entered=data.invitedAt??(!('clientId' in data)?data.createdAt:null);
+ let date='';try{if(entered?.toDate)date=new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'Asia/Yekaterinburg'}).format(entered.toDate())}catch{}
+ $('clubProfileDate').textContent=date;$('clubProfileDateRow').hidden=!date;
+}
+function closeMember(){
+ memberVerified=false;member.hidden=true;gate.hidden=false;
+ for(const item of publicNodes)item.hidden=false;
+ for(const section of privatePages)section.hidden=true;
+ for(const link of navLinks)link.removeAttribute('aria-current');
+ document.body.classList.remove('club-authenticated');document.title='Alzhelisa — Женский клуб';
+ $('clubMemberName').textContent='';$('clubProfileName').textContent='';$('clubProfileDate').textContent='';$('clubProfileDateRow').hidden=true;
+}
+function revealMember(data){
+ memberVerified=true;renderMemberData(data);gate.hidden=true;
+ for(const item of publicNodes)item.hidden=true;
+ document.body.classList.add('club-authenticated');member.hidden=false;
+ renderMemberPage(true);login.reset();loginMsg('');apply.reset();phone.value='+7';setStage('entrance',false);
+}
 async function rejectAccess(){closeMember();setStage('login',true);loginMsg('Вход недоступен. Проверьте данные или обратитесь к администратору.',true);try{await signOut(auth)}catch{}}
 async function observe(user){
  const token=++generation;stopProfile?.();stopProfile=null;closeMember();
@@ -55,7 +92,7 @@ async function observe(user){
   revealMember(snap.data());
   stopProfile=onSnapshot(ref,{includeMetadataChanges:true},s=>{
    if(token!==generation||s.metadata.fromCache||s.metadata.hasPendingWrites)return;
-   if(!activeMember(s,user))void rejectAccess();else if(!member.hidden)$('clubMemberName').textContent='Рады вам, '+s.data().firstName+'!';
+   if(!activeMember(s,user))void rejectAccess();else if(memberVerified&&!member.hidden)renderMemberData(s.data());
   },()=>{if(token===generation)void rejectAccess()});
  }catch{if(token===generation)await rejectAccess()}
 }
@@ -72,7 +109,7 @@ login.addEventListener('submit',async e=>{
  catch{loginMsg('Не удалось войти. Проверьте логин и пароль или обратитесь к администратору.',true);login.elements.password.value=''}
  finally{loginBusy=false;loginBtn.disabled=false;toggle.disabled=false}
 });
-$('clubLogout').addEventListener('click',async()=>{try{await signOut(auth);setStage('entrance',true);loginMsg('')}catch{closeMember();setStage('login',true);loginMsg('Не удалось завершить сеанс. Обновите страницу.',true)}});
+$('clubLogout').addEventListener('click',async()=>{closeMember();history.replaceState(null,'',location.pathname+location.search);try{await signOut(auth);setStage('entrance',true);loginMsg('')}catch{setStage('login',true);loginMsg('Не удалось завершить сеанс. Обновите страницу.',true)}});
 apply.addEventListener('submit',async e=>{
  e.preventDefault();if(applyBusy||stage!=='application'||transitioning)return;
  if(!validName(name.value)||!validPhone(phone.value)){applyMsg('Заполните имя и телефон.',true);return}

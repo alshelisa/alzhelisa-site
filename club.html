@@ -9,16 +9,17 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./club.css?v=7">
+<link rel="stylesheet" href="./club-home.css?v=1">
 </head>
 <body>
-<header class="club-top"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
+<header class="club-top" id="clubPublicTop"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
 <main class="club-page">
  <h1 class="sr-only">Alzhelisa — Женский клуб</h1>
- <picture class="club-picture">
+ <picture class="club-picture" id="clubPublicPicture">
   <source media="(max-width: 700px)" srcset="./club-mobile-hero.webp">
   <img class="club-hero" src="./club-hero.webp" alt="Alzhelisa — Женский клуб" width="1672" height="941">
  </picture>
- <div class="club-content">
+ <div class="club-content" id="clubPublicContent">
   <section class="club-gate" id="clubGate" data-mode="entrance" aria-label="Вход в закрытый женский клуб">
    <div id="clubEntrance" class="club-stage">
     <div class="club-mobile-intro stage-item">
@@ -49,17 +50,72 @@
     <button class="club-return stage-item" style="--i:3" id="clubBackToLogin" type="button">‹ Назад ко входу</button>
    </form>
   </section>
-  <section id="clubMember" class="club-gate" aria-labelledby="clubWelcome" hidden>
-   <p class="club-kicker">ЗАКРЫТОЕ ПРОСТРАНСТВО</p>
-   <h2 id="clubWelcome">Добро пожаловать в клуб!</h2>
-   <p id="clubMemberName" class="club-member-name"></p>
-   <p>Здесь будут появляться материалы, события и новости клуба.</p>
-   <button type="button" class="club-outline" id="clubLogout">Выйти из клуба</button>
-  </section>
  </div>
+ <section id="clubMember" class="club-dashboard" aria-label="Закрытое пространство клуба" hidden>
+  <svg class="club-icon-defs" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+   <symbol id="clubIconVideo" viewBox="0 0 64 64"><rect x="6" y="12" width="52" height="40" rx="6"/><path d="m27 23 17 9-17 9Z" fill="currentColor" stroke="none"/></symbol>
+   <symbol id="clubIconCalendar" viewBox="0 0 64 64"><rect x="9" y="13" width="46" height="44" rx="6"/><path d="M20 6v14m24-14v14M9 27h46"/><path d="M20 35h3m9 0h3m9 0h3M20 44h3m9 0h3m9 0h3M20 52h3m9 0h3"/></symbol>
+   <symbol id="clubIconChat" viewBox="0 0 64 64"><path d="M35 37c-5 3-11 4-17 2l-9 6 2-10a16 16 0 1 1 24-20M40 23c12 0 21 7 21 16 0 5-3 9-7 12l3 8-10-5c-3 1-5 1-7 1-12 0-21-7-21-16s9-16 21-16Z"/></symbol>
+   <symbol id="clubIconProfile" viewBox="0 0 64 64"><path d="M58 17c-3-8-11-13-20-13-13 0-22 6-24 17C11 36 3 39 3 48m13 8c1-7 5-10 11-14m28-27-3 5 6 8-4 4 1 5-6 2-1 7c-2 4-8 4-14 2l-2 10M17 22C28 22 42 17 46 8M13 33C28 29 37 23 41 14M12 44c7-4 14-6 20-13"/></symbol>
+  </svg>
+  <header class="club-dash-header">
+   <div class="club-dash-header-inner">
+    <a href="#home" class="club-dash-brand" aria-label="Главная женского клуба"><img src="./club-dashboard-logo.webp" width="312" height="93" alt="Alzhelisa — Женский клуб"></a>
+    <nav class="club-dash-nav" aria-label="Разделы клуба">
+     <a href="#home" data-club-nav="home">Главная</a><a href="#videos" data-club-nav="videos">Видеотека</a><a href="#events" data-club-nav="events">События</a><a href="#chat" data-club-nav="chat">Общение</a><a href="#profile" data-club-nav="profile">Личный кабинет</a>
+    </nav>
+    <button id="clubLogout" type="button" class="club-dash-logout">Выйти</button>
+   </div>
+  </header>
+  <div class="club-dash-shell">
+   <section data-club-page="home" id="clubHomePage" aria-labelledby="clubMemberName" hidden>
+    <div class="club-dash-hero">
+     <div class="club-dash-hero-copy">
+      <h2 id="clubMemberName" class="club-dash-greeting"></h2>
+      <p class="club-dash-motto">Место, где ты можешь быть собой</p>
+      <span class="club-dash-badge">Только для участниц клуба</span>
+     </div>
+     <svg class="club-dash-wave" aria-hidden="true" viewBox="0 0 1440 100" preserveAspectRatio="none"><defs><linearGradient id="clubWaveGradient"><stop offset="0" stop-color="#9b4608" stop-opacity="0"/><stop offset=".3" stop-color="#ffba43"/><stop offset=".47" stop-color="#fff0b2"/><stop offset=".7" stop-color="#d58625"/><stop offset="1" stop-color="#df9840" stop-opacity="0"/></linearGradient><filter id="clubWaveGlow"><feGaussianBlur stdDeviation="4"/></filter></defs><path d="M0 35 C180 -10 255 88 425 85 S690 43 850 73 S1190 100 1440 54" stroke="url(#clubWaveGradient)" stroke-width="9" filter="url(#clubWaveGlow)" fill="none"/><path d="M0 35 C180 -10 255 88 425 85 S690 43 850 73 S1190 100 1440 54" stroke="url(#clubWaveGradient)" stroke-width="2.3" fill="none"/></svg>
+    </div>
+    <div class="club-dash-highlights">
+     <a class="club-dash-feature club-dash-feature-video" href="#videos">
+      <span class="club-dash-play" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M10 5 27 16 10 27Z" fill="currentColor"/></svg></span><span class="club-dash-feature-copy"><strong>Обращение Алёны</strong><em>Скоро</em></span>
+     </a>
+     <a class="club-dash-feature club-dash-feature-event" href="#events"><span class="club-dash-feature-copy"><strong>Встреча клуба</strong><em>Скоро</em></span></a>
+    </div>
+    <div class="club-dash-shortcuts" aria-label="Разделы клуба">
+     <a href="#videos" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><span>Видеотека</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
+     <a href="#events" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><span>События клуба</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
+     <a href="#chat" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><span>Общение</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
+     <a href="#profile" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><span>Личный кабинет</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
+    </div>
+   </section>
+   <section data-club-page="videos" class="club-dash-section" aria-labelledby="clubVideosHeading" hidden>
+    <a href="#home" class="club-dash-return">‹ На главную</a>
+    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><h2 id="clubVideosHeading">Видеотека</h2><p>Личные практики, полезные видео и обращения Алёны.</p></div>
+    <div class="club-dash-empty"><p>Здесь будут появляться видео для участниц клуба.</p><span>Скоро</span></div>
+   </section>
+   <section data-club-page="events" class="club-dash-section" aria-labelledby="clubEventsHeading" hidden>
+    <a href="#home" class="club-dash-return">‹ На главную</a>
+    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><h2 id="clubEventsHeading">События клуба</h2><p>Встречи, эфиры и совместные мероприятия.</p></div>
+    <div class="club-dash-empty"><p>Здесь будет расписание ближайших событий.</p><span>Скоро</span></div>
+   </section>
+   <section data-club-page="chat" class="club-dash-section" aria-labelledby="clubChatHeading" hidden>
+    <a href="#home" class="club-dash-return">‹ На главную</a>
+    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><h2 id="clubChatHeading">Общение</h2><p>Пространство для общения участниц клуба.</p></div>
+    <div class="club-dash-empty"><p>Закрытый чат клуба появится здесь.</p><span>Скоро</span></div>
+   </section>
+   <section data-club-page="profile" class="club-dash-section" aria-labelledby="clubProfileHeading" hidden>
+    <a href="#home" class="club-dash-return">‹ На главную</a>
+    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><h2 id="clubProfileHeading">Личный кабинет</h2><p>Твоё личное пространство в клубе.</p></div>
+    <dl class="club-dash-profile"><div><dt>Имя</dt><dd id="clubProfileName"></dd></div><div><dt>Статус</dt><dd>Участница клуба</dd></div><div id="clubProfileDateRow" hidden><dt>Дата вступления</dt><dd id="clubProfileDate"></dd></div></dl>
+   </section>
+   <div class="club-dash-footer"><a href="./">На сайт салона</a><span>Alzhelisa · Женский клуб</span></div>
+  </div>
+ </section>
 </main>
-<footer>Alzhelisa · Женский клуб</footer>
+<footer id="clubPublicFooter">Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=8"></script>
+<script type="module" src="./club.js?v=9"></script>
 </body>
 </html>

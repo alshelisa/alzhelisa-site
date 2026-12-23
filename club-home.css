@@ -1,0 +1,59 @@
+/* Approved logged-in dashboard; the existing public invitation page is unchanged. */
+body.club-authenticated{background:#180905}
+body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:100vh;min-height:100svh;background:#180905;isolation:auto;flex:1 0 auto}
+.club-dashboard{--dash-gold:#efc276;--dash-border:#d1a052;--dash-card:#241009;background:radial-gradient(ellipse at 45% 20%,#331609 0,#180905 69%);color:#f5dbb4;min-height:100vh;min-height:100svh;font-family:var(--serif);text-align:left;overflow:clip}
+.club-icon-defs{position:absolute;pointer-events:none}
+.club-dash-header{position:sticky;top:0;z-index:10;background:linear-gradient(100deg,#160703,#210c05 60%,#190804);border-bottom:1px solid #a87737;box-shadow:0 2px 18px #10060055}
+.club-dash-header-inner{width:min(calc(100% - 54px),1474px);margin:auto;display:grid;grid-template-columns:clamp(185px,21.5vw,310px) minmax(0,1fr) auto;gap:clamp(14px,2vw,32px);align-items:center;min-height:90px}
+.club-dash-brand{display:block;line-height:0;width:100%;min-width:0}
+.club-dash-brand img{display:block;width:100%;height:auto;max-height:83px;object-fit:contain;object-position:left center}
+.club-dash-nav{display:flex;align-items:center;justify-content:space-around;gap:clamp(8px,1.6vw,28px);min-width:0;height:100%;font:600 clamp(18px,1.8vw,27px)/1.15 var(--serif)}
+.club-dash-nav a{position:relative;color:#e8cba1;text-decoration:none;white-space:nowrap;padding:16px 0;transition:color .25s}
+.club-dash-nav a[aria-current="page"]{color:#ffd28c}
+.club-dash-nav a[aria-current="page"]::after{content:"";position:absolute;bottom:5px;left:-9px;right:-9px;height:2px;background:linear-gradient(90deg,transparent,#ffdca1,transparent);box-shadow:0 0 12px #f7a446}
+.club-dash-nav a:hover{color:#ffdf9f}
+.club-dash-logout{border:1px solid #e1ad59;border-radius:11px;padding:8px 23px;min-height:43px;background:linear-gradient(145deg,#351a0d,#1c0905);color:#f5cd8c;font:600 22px/1.2 var(--serif);box-shadow:inset 0 0 9px #a85d1733;white-space:nowrap}
+.club-dash-logout:hover{border-color:#ffdd94;box-shadow:0 0 16px #f2a64544}
+.club-dash-shell{width:min(calc(100% - 54px),1474px);margin:auto;padding:20px 0 0}
+.club-dash-hero{position:relative;min-height:clamp(335px,27.4vw,420px);border:1.5px solid var(--dash-border);border-radius:20px;overflow:hidden;isolation:isolate;background:
+ linear-gradient(90deg,#1c0905 0%,#240d07 30%,#2e1309 42%,#321608b0 48%,transparent 58%),
+ url('./club-dashboard-hero.webp') right center / auto 100% no-repeat,#211007;display:flex;align-items:center;padding:clamp(30px,4.8vw,74px) clamp(26px,5.7vw,88px)}
+.club-dash-hero-copy{position:relative;z-index:2;max-width:54%;padding-bottom:12px;text-shadow:0 2px 7px #180905}
+.club-dash-greeting{font:600 clamp(40px,4.8vw,72px)/.99 var(--serif);color:#f2c879;margin:0 0 20px;letter-spacing:-.035em;overflow-wrap:anywhere}
+.club-dash-motto{font:italic 500 clamp(24px,2.55vw,40px)/1.1 var(--serif);color:#f4c98d;margin:0 0 31px}
+.club-dash-badge{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:7px 30px;border:1px solid #efc27f;border-radius:100px;background:linear-gradient(180deg,#efb95a,#e0a14c 60%,#a96825);box-shadow:inset 0 1px 3px #fff0c8;color:#291306;text-shadow:none;font:600 clamp(19px,1.7vw,25px)/1.2 var(--serif);text-align:center}
+.club-dash-wave{position:absolute;z-index:1;bottom:-1px;left:0;width:100%;height:90px;pointer-events:none;opacity:.94}
+.club-dash-highlights{display:grid;grid-template-columns:1.32fr 1fr;gap:18px;margin-top:18px}
+.club-dash-feature{display:flex;align-items:center;gap:clamp(16px,2.2vw,36px);min-width:0;min-height:clamp(180px,14.8vw,226px);border:1.5px solid var(--dash-border);border-radius:19px;overflow:hidden;text-decoration:none;color:#f3cd87;padding:25px clamp(23px,3.5vw,55px);background-color:#241006;transition:border-color .3s,box-shadow .3s}
+.club-dash-feature-video{background:linear-gradient(90deg,#250b0ae8 0%,#33110ce8 46%,#34160ba0 71%,transparent 91%),url('./club-dashboard-video.webp') right center / auto 110% no-repeat,#251009}
+.club-dash-feature-event{background:linear-gradient(90deg,#2c1008 0%,#241007e8 44%,#2a160c60 70%,transparent 100%),url('./club-dashboard-event.webp') right center / auto 100% no-repeat,#251009}
+.club-dash-feature-copy{min-width:0;max-width:80%;position:relative;text-shadow:0 1px 8px #1c0704}
+.club-dash-feature-copy strong{display:block;font:600 clamp(28px,3.4vw,48px)/1.03 var(--serif);letter-spacing:-.02em}
+.club-dash-feature-copy em{display:block;margin-top:7px;font:italic 500 clamp(23px,2vw,32px)/1.18 var(--serif)}
+.club-dash-feature-event .club-dash-feature-copy{max-width:64%}
+.club-dash-play{flex:none;display:grid;place-items:center;width:clamp(56px,6.3vw,96px);height:clamp(56px,6.3vw,96px);border-radius:100%;border:2px solid #ffd28a;box-shadow:0 0 16px #ffa62975,inset 0 0 16px #ffb14133;background:#2f1107b0;color:#ffdb9b}
+.club-dash-play svg{width:52%;height:52%}
+.club-dash-feature:hover,.club-dash-tile:hover{border-color:#ffde98;box-shadow:0 0 22px #d9933042}
+.club-dash-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:17px;margin-top:17px}
+.club-dash-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:19px 16px 22px;min-height:clamp(140px,11.5vw,174px);border:1.5px solid var(--dash-border);border-radius:19px;background:radial-gradient(ellipse at 55% 30%,#361909,#220b06 85%);text-align:center;text-decoration:none;color:#f3ce8d;transition:border-color .3s,box-shadow .3s}
+.club-dash-tile svg,.club-dash-section-head svg{width:clamp(46px,5.4vw,78px);height:clamp(46px,5.4vw,78px);stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 7px #f5a94c47)}
+.club-dash-tile>span:not(.club-dash-arrow){font:600 clamp(20px,2.13vw,32px)/1.12 var(--serif); padding:0 12px}
+.club-dash-arrow{position:absolute;right:16px;bottom:18px;font:400 28px/1 Georgia,serif;color:#ffd08a}
+.club-dash-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:22px 3px 20px;margin-top:4px;font:500 13px/1.3 var(--sans);color:#aa8a70}
+.club-dash-footer a,.club-dash-return{color:#dfb67a;text-decoration:none}
+.club-dash-section{min-height:calc(100svh - 190px);border:1px solid #986330a3;border-radius:20px;padding:clamp(22px,4vw,58px);background:radial-gradient(ellipse at 75% 2%,#49211480,#281107 45%,#1b0b06 90%);display:flex;flex-direction:column}
+.club-dash-return{align-self:flex-start;font:600 22px/1.2 var(--serif)}
+.club-dash-section-head{text-align:center;padding:28px 0 35px}
+.club-dash-section-head svg{color:var(--dash-gold);width:65px;height:65px}
+.club-dash-section-head h2{font:600 clamp(38px,5.4vw,66px)/1.05 var(--serif);margin:12px 0;color:var(--dash-gold)}
+.club-dash-section-head p{font:italic 500 clamp(20px,2.3vw,31px)/1.2 var(--serif);margin:0;color:#d8ba91}
+.club-dash-empty{flex:1;display:flex;min-height:230px;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:15px;border:1px solid #90603266;border-radius:16px;background:#1b0c06a0;padding:25px;color:#d0ad7f}
+.club-dash-empty p{font:500 clamp(23px,2.8vw,35px)/1.25 var(--serif);margin:0}
+.club-dash-empty span{font:500 14px/1.4 var(--sans);color:#a68a71}
+.club-dash-profile{max-width:650px;width:100%;margin:0 auto;border:1px solid #90603288;border-radius:16px;background:#211007bb;padding:10px 24px;font-family:var(--sans)}
+.club-dash-profile>div{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:18px 0;border-bottom:1px solid #b68b5440}
+.club-dash-profile>div:last-child{border:0}
+.club-dash-profile dt{color:#bba083}.club-dash-profile dd{margin:0;color:#f0cca0;overflow-wrap:anywhere}
+@media(max-width:1050px){.club-dash-header-inner{grid-template-columns:clamp(150px,19vw,224px) minmax(0,1fr) auto;gap:15px;min-height:76px}.club-dash-nav{gap:10px;font-size:19px}.club-dash-logout{padding:8px 18px;font-size:19px}.club-dash-tile>span:not(.club-dash-arrow){font-size:23px}.club-dash-arrow{right:10px;bottom:13px;font-size:22px}}
+@media(max-width:800px){.club-dash-header-inner{width:calc(100% - 28px);min-height:0;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:7px 0 0}.club-dash-brand{max-width:222px}.club-dash-logout{grid-column:2;grid-row:1;min-height:36px;padding:5px 16px;font-size:20px}.club-dash-nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;gap:22px;min-height:45px;font-size:20px;padding:0 4px}.club-dash-nav::-webkit-scrollbar{display:none}.club-dash-nav a{padding:11px 0 14px}.club-dash-nav a[aria-current="page"]::after{left:0;right:0;bottom:7px}.club-dash-shell{width:calc(100% - 24px);padding-top:12px}.club-dash-hero{min-height:430px;align-items:flex-start;padding:30px 22px;background:linear-gradient(180deg,#1b0805 0%,#200b06 25%,#291007df 45%,#2e130840 63%,transparent 77%),url('./club-dashboard-hero.webp') 55% bottom/auto 67% no-repeat,#1c0905}.club-dash-hero-copy{max-width:100%;padding:0}.club-dash-greeting{font-size:clamp(38px,8vw,59px);margin-bottom:12px;line-height:1.02}.club-dash-motto{font-size:clamp(23px,5.4vw,32px);margin-bottom:20px}.club-dash-badge{padding:8px 20px;font-size:20px;min-height:38px}.club-dash-wave{height:52px}.club-dash-highlights{grid-template-columns:1fr;gap:12px;margin-top:12px}.club-dash-feature{min-height:160px;padding:20px 23px;gap:20px}.club-dash-feature-copy strong{font-size:clamp(28px,7vw,39px)}.club-dash-feature-copy em{font-size:25px}.club-dash-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}.club-dash-tile{min-height:136px;padding:17px 8px 23px;border-radius:16px;gap:8px}.club-dash-tile svg{width:56px;height:56px}.club-dash-tile>span:not(.club-dash-arrow){font-size:clamp(21px,5.4vw,27px);padding:0 6px}.club-dash-arrow{right:11px;bottom:9px;font-size:20px}.club-dash-footer{padding:18px 2px;flex-wrap:wrap;font-size:11px}.club-dash-section{min-height:calc(100svh - 180px);border-radius:17px;padding:21px 16px}.club-dash-profile{padding:9px 14px;font-size:13px}}
+@media(max-width:380px){.club-dash-hero{min-height:390px;padding:23px 17px}.club-dash-greeting{font-size:37px}.club-dash-feature{padding:15px;min-height:145px}.club-dash-feature-video .club-dash-play{width:52px;height:52px}.club-dash-feature-copy strong{font-size:27px}.club-dash-tile{min-height:123px}.club-dash-nav{gap:18px;font-size:18px}}
