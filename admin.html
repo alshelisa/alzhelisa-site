@@ -215,6 +215,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <button id="clubMembersTab" type="button" aria-controls="clubMembersBox" aria-pressed="false">Участницы</button>
    <button id="clubVideosTab" type="button" aria-controls="clubVideosBox" aria-pressed="false">Видеотека</button>
    <button id="clubEventsTab" type="button" aria-controls="clubEventsBox" aria-pressed="false">События</button>
+   <button id="clubHomeContentTab" type="button" aria-controls="clubHomeContentBox" aria-pressed="false">Главная</button>
   </nav>
   <style>
 #appearancePanel{border:1px solid var(--line);background:linear-gradient(145deg,#21150d,#190e08 72%);padding:22px;border-radius:19px;margin-top:20px}
@@ -415,6 +416,16 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <div class="box" id="clubMembersBox" hidden><div class="club-admin-heading"><h3 class="club-admin-subtitle">Участницы</h3><input id="clubMemberSearch" class="club-admin-filter" placeholder="Поиск по ФИО или логину" aria-label="Поиск участниц"></div><div id="clubMembersList"></div></div>
    <div class="box" id="clubVideosBox" hidden><div class="club-admin-heading"><h3 class="club-admin-subtitle">Подкатегории видеотеки</h3><button id="clubVideoCategoryAdd" type="button">+ Создать подкатегорию</button></div><p class="club-admin-muted">Ролики добавляются на сайте клуба из аккаунта администратора.</p><p id="clubVideoCategoryMessage" class="msg" role="status"></p><div id="clubVideoCategoryList"></div></div>
    <div class="box" id="clubEventsBox" hidden><div class="club-admin-heading"><h3 class="club-admin-subtitle">Категории публикаций</h3><button id="clubEventCategoryAdd" type="button">+ Создать категорию</button></div><p class="club-admin-muted">Новости и события добавляются на сайте клуба из аккаунта администратора.</p><p id="clubEventCategoryMessage" class="msg" role="status"></p><div id="clubEventCategoryList"></div></div>
+   <div class="box" id="clubHomeContentBox" hidden>
+    <div class="club-admin-heading"><h3 class="club-admin-subtitle">Описание клуба на главной</h3></div>
+    <p class="club-admin-muted">Заголовок и текст блока «Мир Alzhelisa». После сохранения изменения появятся на главной странице клуба у участниц.</p>
+    <form id="clubHomeContentForm" style="display:grid;gap:12px">
+     <label>Заголовок<input name="title" maxlength="100" required disabled></label>
+     <label>Описание<textarea name="description" rows="7" maxlength="2000" required disabled></textarea></label>
+     <div class="club-admin-heading"><button type="submit" id="clubHomeContentSave" disabled>Сохранить</button><button type="button" id="clubHomeContentCancel">Отменить</button></div>
+     <p id="clubHomeContentMessage" class="msg" role="status" aria-live="polite"></p>
+    </form>
+   </div>
   </section>
   <section id="financePanel" class="hidden" aria-labelledby="financeHeading">
    <div class="finance-subnav"><span aria-current="page">Поступления</span></div>
@@ -511,6 +522,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 <script type="module">
 import {mountVideoCategoryAdmin} from './club-video-admin.js';
 import {mountEventCategoryAdmin} from './club-event-admin.js';
+import {mountClubHomeAdmin} from './club-home-content.js';
 import {mountClubAdmin,clubCrown} from './club-admin.js?v=10';
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
@@ -546,6 +558,7 @@ const gifts=mountGiftAdmin($('giftsPanel'));
 const club=mountClubAdmin($('clubPanel'),$('clubCount'),$('clubWorkspaceCount'));
 const clubVideoCategories=mountVideoCategoryAdmin({db,auth,root:$('clubVideosBox')});
 const clubEventCategories=mountEventCategoryAdmin({db,auth,root:$('clubEventsBox')});
+const clubHomeContent=mountClubHomeAdmin({db,root:$('clubHomeContentBox')});
 const appearance=appearanceEditor();
 const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):activeAdminSection==='club'?club.requestLeave(next):next());
 function showClubView(view){
@@ -553,18 +566,21 @@ function showClubView(view){
   $('clubPanel').classList.remove('hidden');$('clientsPanel').classList.add('hidden');clients.sections(false);
   activeClubView=view;
   const applications=view==='applications';
-  $('clubHeading').textContent=applications?'Заявки в клуб':view==='members'?'Участницы':view==='videos'?'Видеотека':'События клуба';
+  $('clubHeading').textContent=applications?'Заявки в клуб':view==='members'?'Участницы':view==='videos'?'Видеотека':view==='events'?'События клуба':'Главная клуба';
   $('clubApplicationsBox').hidden=!applications;
   $('clubMembersBox').hidden=view!=='members';
   $('clubVideosBox').hidden=view!=='videos';
   $('clubEventsBox').hidden=view!=='events';
-  $('clubAddMember').hidden=view==='videos'||view==='events';
+  $('clubHomeContentBox').hidden=view!=='home-content';
+  $('clubAddMember').hidden=view==='videos'||view==='events'||view==='home-content';
   $('clubTab').setAttribute('aria-pressed',String(applications));
   $('clubMembersTab').setAttribute('aria-pressed',String(view==='members'));
   $('clubVideosTab').setAttribute('aria-pressed',String(view==='videos'));
   $('clubEventsTab').setAttribute('aria-pressed',String(view==='events'));
+  $('clubHomeContentTab').setAttribute('aria-pressed',String(view==='home-content'));
   if(view==='videos')clubVideoCategories.start();
   if(view==='events')clubEventCategories.start();
+  if(view==='home-content')clubHomeContent.start();
 }
 function showClubCard(origin){
   if(activeAdminGroup!=='club')showSection('club');
@@ -572,7 +588,7 @@ function showClubCard(origin){
   $('clubPanel').classList.add('hidden');$('clientsPanel').classList.remove('hidden');
   $('clubTab').setAttribute('aria-pressed',String(origin==='applications'));
   $('clubMembersTab').setAttribute('aria-pressed',String(origin==='members'));
-  $('clubVideosTab').setAttribute('aria-pressed','false');$('clubEventsTab').setAttribute('aria-pressed','false');
+  $('clubVideosTab').setAttribute('aria-pressed','false');$('clubEventsTab').setAttribute('aria-pressed','false');$('clubHomeContentTab').setAttribute('aria-pressed','false');
   clients.sections(true);
 }
 function showSection(section) {
@@ -598,7 +614,7 @@ function showSection(section) {
   }
   if(section==='appearance')appearance.start();
   if(section==='club'){showClubView('applications');club.start();}
-  else {$('clubMembersTab').setAttribute('aria-pressed','false');$('clubVideosTab').setAttribute('aria-pressed','false');$('clubEventsTab').setAttribute('aria-pressed','false');}
+  else {$('clubMembersTab').setAttribute('aria-pressed','false');$('clubVideosTab').setAttribute('aria-pressed','false');$('clubEventsTab').setAttribute('aria-pressed','false');$('clubHomeContentTab').setAttribute('aria-pressed','false');}
   clients.sections(section==='clients');if(section==='clients')clients.salon();finance.show(section==='finance');
 }
 $('salonWorkspace').addEventListener('click',()=>{if(activeAdminGroup==='club')leavePanel(()=>showSection(lastAdminSection[lastSalonGroup]));});
@@ -611,6 +627,7 @@ for(const key of adminSections)$(key+'Tab').addEventListener('click',
 $('clubMembersTab').addEventListener('click',()=>{if(activeAdminSection==='club'&&(activeClubView!=='members'||clubCardOpen))leavePanel(()=>showClubView('members'));});
 $('clubVideosTab').addEventListener('click',()=>{if(activeAdminSection==='club'&&(activeClubView!=='videos'||clubCardOpen))leavePanel(()=>showClubView('videos'));});
 $('clubEventsTab').addEventListener('click',()=>{if(activeAdminSection==='club'&&(activeClubView!=='events'||clubCardOpen))leavePanel(()=>showClubView('events'));});
+$('clubHomeContentTab').addEventListener('click',()=>{if(activeAdminSection==='club'&&(activeClubView!=='home-content'||clubCardOpen))leavePanel(()=>showClubView('home-content'));});
 
 const queueSources={bookings:'loading',courses:'loading',certificates:'loading'}, queueBusy=new Set();
 let queueOpen=false;
@@ -697,7 +714,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>leavePanel(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();club.clear();clubVideoCategories.clear();clubEventCategories.clear();
+  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();club.clear();clubVideoCategories.clear();clubEventCategories.clear();clubHomeContent.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);

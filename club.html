@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./club.css?v=7">
-<link rel="stylesheet" href="./club-home.css?v=10">
+<link rel="stylesheet" href="./club-home.css?v=11">
 </head>
 <body>
 <header class="club-top" id="clubPublicTop"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
@@ -62,7 +62,7 @@
    <div class="club-dash-header-inner">
     <a href="#home" class="club-dash-brand" aria-label="Главная женского клуба"><img src="./club-dashboard-logo.webp" width="312" height="93" alt="Alzhelisa — Женский клуб"></a>
     <nav class="club-dash-nav" aria-label="Разделы клуба">
-     <a href="#home" data-club-nav="home">Главная</a><a href="#videos" data-club-nav="videos">Видеотека</a><a href="#events" data-club-nav="events">События</a><a href="#chat" data-club-nav="chat">Общение</a><a href="#profile" data-club-nav="profile">Личный кабинет</a>
+     <a href="#home" data-club-nav="home">Главная</a><a href="#videos" data-club-nav="videos">Видеотека</a><a href="#events" data-club-nav="events">События</a><a href="#chat" data-club-nav="chat">Общение</a><a href="#forum" data-club-nav="forum">Форум</a><a href="#profile" data-club-nav="profile">Личный кабинет</a>
     </nav>
     <button id="clubLogout" type="button" class="club-dash-logout">Выйти</button>
    </div>
@@ -92,7 +92,7 @@
      <a href="#videos" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><span>Видеотека</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#events" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><span>События клуба</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#chat" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><span>Общение</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
-     <a href="#profile" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><span>Личный кабинет</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
+     <a href="#forum" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><span>Форум</span><span class="club-dash-arrow" aria-hidden="true">→</span></a><a href="#profile" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><span>Личный кабинет</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
     </div>
    </section>
    <section data-club-page="videos" class="club-dash-section" aria-labelledby="clubVideosHeading" hidden>
@@ -164,6 +164,23 @@
     </div>
     <dialog id="clubChatPhotoDialog" class="club-video-dialog club-chat-lightbox" aria-label="Фотография из чата"><button type="button" id="clubChatPhotoClose" class="club-video-close" aria-label="Закрыть фотографию">×</button><img id="clubChatFullPhoto" alt="Фотография из гостиной"></dialog>
    </section>
+   <section data-club-page="forum" class="club-dash-section" aria-labelledby="clubForumHeading" hidden>
+    <h2 id="clubForumHeading" class="sr-only">Форум</h2>
+    <div id="clubForumList">
+     <div class="club-forum-header"><nav id="clubForumCategories" class="club-video-categories" aria-label="Категории форума"></nav><button id="clubForumNew" type="button" class="club-forum-new" disabled>＋ Новая тема</button></div>
+     <p id="clubForumStatus" class="club-video-status" role="status"></p><div id="clubForumTopics" class="club-forum-topics"></div>
+    </div>
+    <div id="clubForumDetail" hidden>
+     <button type="button" id="clubForumBack" class="club-forum-link">‹ Все темы</button>
+     <h2 id="clubForumTopicTitle" class="club-forum-detail-title"></h2><div id="clubForumTopicBody"></div>
+     <div id="clubForumReplies" class="club-forum-replies" aria-live="polite"></div>
+     <form id="clubForumReplyForm" class="club-video-form club-forum-reply-form"><label>Ваш ответ<textarea name="text" rows="3" maxlength="3000" required placeholder="Поделитесь своими мыслями…"></textarea></label><p id="clubForumReplyStatus" role="status" class="club-video-status"></p><div class="club-video-form-actions"><button id="clubForumReplySend" type="submit">Ответить</button></div></form>
+    </div>
+    <dialog id="clubForumDialog" class="club-video-dialog club-video-form-dialog" aria-labelledby="clubForumFormTitle">
+     <div class="club-video-dialog-heading"><h3 id="clubForumFormTitle">Новая тема</h3><button id="clubForumClose" type="button" class="club-video-close" aria-label="Закрыть">×</button></div>
+     <form id="clubForumForm" class="club-video-form"><label>Название темы<input name="title" maxlength="150" required></label><label>Категория<select name="category"><option value="intro">Знакомство</option><option value="care">Забота о себе</option><option value="inspiration">Вдохновение</option></select></label><label>Текст темы<textarea name="text" rows="6" maxlength="5000" required></textarea></label><p id="clubForumFormStatus" class="club-video-status" role="status"></p><div class="club-video-form-actions"><button type="submit" id="clubForumSave">Опубликовать</button></div></form>
+    </dialog>
+   </section>
    <section data-club-page="profile" class="club-dash-section" aria-labelledby="clubProfileHeading" hidden>
     <a href="#home" class="club-dash-return">‹ На главную</a>
     <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><h2 id="clubProfileHeading">Личный кабинет</h2><p>Твоё личное пространство в клубе.</p></div>
@@ -176,6 +193,6 @@
 </main>
 <footer id="clubPublicFooter">Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=17"></script>
+<script type="module" src="./club.js?v=18"></script>
 </body>
 </html>

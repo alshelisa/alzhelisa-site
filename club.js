@@ -2,6 +2,8 @@ import { app } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {mountClubHomeContent} from './club-home-content.js';
+import {mountClubForum} from './club-forum.js?v=1';
 import {mountClubChat} from './club-chat.js?v=2';
 import {mountClubVideos} from './club-videos.js?v=3';
 import {mountClubEvents} from './club-events.js?v=2';
@@ -47,7 +49,7 @@ function msg(el,value,error=false){el.textContent=value;el.classList.toggle('err
 const loginMsg=(v,e)=>msg($('clubLoginMessage'),v,e),applyMsg=(v,e)=>msg($('clubApplyMessage'),v,e);
 // Private sections are distinct hash-routed pages inside the verified member
 // shell. No personal data or protected content is included in the public HTML.
-const pageTitles={home:'Главная',videos:'Видеотека',events:'События клуба',chat:'Общение',profile:'Личный кабинет'};
+const pageTitles={home:'Главная',videos:'Видеотека',events:'События клуба',chat:'Общение',forum:'Форум',profile:'Личный кабинет'};
 const publicNodes=[$('clubPublicTop'),$('clubPublicPicture'),$('clubPublicContent'),$('clubPublicFooter')].filter(Boolean);
 const privatePages=[...member.querySelectorAll('[data-club-page]')];
 const navLinks=[...member.querySelectorAll('[data-club-nav]')];
@@ -55,11 +57,13 @@ let memberVerified=false;
 const videos=mountClubVideos({db,root:member});
 const events=mountClubEvents({db,root:member});
 const chat=mountClubChat({db,root:member});
+const forum=mountClubForum({db,root:member});
+const homeContent=mountClubHomeContent({db,root:member});
 function requestedPage(){const key=location.hash.slice(1);return Object.hasOwn(pageTitles,key)?key:'home'}
 function renderMemberPage(scroll=false){
  if(!memberVerified||member.hidden)return;
  const key=requestedPage();
- videos.setVisible(key==='videos');events.setVisible(key==='events');chat.setMode(key);
+ videos.setVisible(key==='videos');events.setVisible(key==='events');chat.setMode(key);forum.setVisible(key==='forum');
  for(const section of privatePages)section.hidden=section.dataset.clubPage!==key;
  for(const link of navLinks){if(link.dataset.clubNav===key)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  document.title=pageTitles[key]+' · Alzhelisa — Женский клуб';
@@ -67,7 +71,7 @@ function renderMemberPage(scroll=false){
 }
 window.addEventListener('hashchange',()=>renderMemberPage(true));
 function renderMemberData(data){
- chat.setIdentity(data,auth.currentUser?.uid);
+ chat.setIdentity(data,auth.currentUser?.uid);forum.setIdentity(data,auth.currentUser?.uid);
  const first=String(data.firstName||'').trim();
  $('clubMemberName').textContent=first?'Добро пожаловать, '+first+'!':'Добро пожаловать в клуб!';
  $('clubProfileName').textContent=first||'—';
@@ -80,7 +84,7 @@ function renderMemberData(data){
  $('clubProfileDate').textContent=date;$('clubProfileDateRow').hidden=!date;
 }
 function closeMember(){
- memberVerified=false;chat.clear();videos.clear();videos.manage(false);events.clear();events.manage(false);member.hidden=true;gate.hidden=false;
+ memberVerified=false;homeContent.clear();forum.clear();chat.clear();videos.clear();videos.manage(false);events.clear();events.manage(false);member.hidden=true;gate.hidden=false;
  delete member.dataset.clubRole;member.classList.remove('club-can-edit','club-can-manage');$('clubProfileRole').textContent='';
  for(const item of publicNodes)item.hidden=false;
  for(const section of privatePages)section.hidden=true;
@@ -89,7 +93,7 @@ function closeMember(){
  $('clubMemberName').textContent='';$('clubProfileName').textContent='';$('clubProfileDate').textContent='';$('clubProfileDateRow').hidden=true;
 }
 function revealMember(data){
- memberVerified=true;renderMemberData(data);gate.hidden=true;
+ memberVerified=true;homeContent.start();renderMemberData(data);gate.hidden=true;
  for(const item of publicNodes)item.hidden=true;
  document.body.classList.add('club-authenticated');member.hidden=false;
  renderMemberPage(true);login.reset();loginMsg('');apply.reset();phone.value='+7';setStage('entrance',false);
