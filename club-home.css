@@ -351,3 +351,15 @@ body.club-authenticated .club-page{width:100%;margin:0;display:block;min-height:
  .club-forum-last{padding-left:8px}.club-forum-excerpt{font-size:20px}
  .club-forum-icon{font-size:25px}
 }
+
+/* Mobile form controls: replace the native beveled border with the club's gold outline. */
+@media(max-width:800px){
+ .club-dashboard .club-video-form-actions button{
+  -webkit-appearance:none;appearance:none;border:1px solid #c9944c;
+  border-radius:40px;background:#2b1207;color:#f3c987;
+  min-height:44px;padding:7px 13px;box-shadow:none
+ }
+ .club-dashboard .club-video-form-actions button[type="submit"]{
+  border-color:#efbd66;background:linear-gradient(#e4ad59,#a96325);color:#261006
+ }
+}
