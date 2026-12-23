@@ -33,7 +33,7 @@ export function clubCrown(){
 export function mountClubAdmin(host,badge,workspaceBadge=null){
  const $=id=>host.querySelector('#'+id),appList=$('clubApplicationsList'),memberList=$('clubMembersList'),add=$('clubAddMember');
  let api=null,applications=[],members=[],stopA=null,stopM=null,appReady=false,memberReady=false,appError=false,memberError=false,epoch=0,busy=false,draft=null,vaultKey=null,vaultVersion=0,invitationDialog=null,vaultPromise=null,legacyKey=null;
- let preferred=new Map();
+ let preferred=new Map(),manualInviteId=null;
  const status=(v,e=false)=>{const node=$('clubAdminMessage');node.textContent=v;node.style.color=e?'#ffc2a8':''};
  const setBadge=n=>{for(const item of [badge,workspaceBadge])if(item){item.textContent=String(n);item.classList.toggle('hidden',!n)}};
  const byClient=id=>members.find(m=>m.clientId===id&&!m.replacedBy)||null;
@@ -189,16 +189,23 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
  }
  function selectedApp(id){const wanted=preferred.get(id);return applications.find(a=>a.clientId===id&&a.status==='new'&&a.id===wanted)||applications.find(a=>a.clientId===id&&a.status==='new')||null}
  function card(profile){
-  if(!draft||draft.id!==profile.id){draft={id:profile.id,profile,node:el('section',null,'box client-box club-card-panel'),login:'',password:'',dirty:false,busy:false,message:'',secretState:'idle',loadedUid:null,loadedVersion:0};drawCard(draft);loadPassword(draft)}
-  else draft.profile=profile;
+  if(!draft||draft.id!==profile.id){draft={id:profile.id,profile,node:el('section',null,'box client-box club-card-panel'),login:'',password:'',dirty:false,busy:false,message:'',secretState:'idle',loadedUid:null,loadedVersion:0,inviteOpen:manualInviteId===profile.id};manualInviteId=null;drawCard(draft);loadPassword(draft)}
+  else {draft.profile=profile;if(manualInviteId===profile.id){manualInviteId=null;draft.inviteOpen=true;drawCard(draft)}}
   return draft.node;
  }
  function drawCard(d){
   if(d!==draft)return;
   const m=byClient(d.id),root=d.node;
-  root.replaceChildren(el('h3','Женский клуб'),el('p',memberStatus(m)+' · Дата вступления: '+dateText(m?.invitedAt??(m&&!('clientId' in m)?m.createdAt:null)),'client-sub'));
+  root.replaceChildren(el('h3','Женский клуб'),el('p',memberStatus(m)+(m?' · Дата вступления: '+dateText(m.invitedAt??(!('clientId' in m)?m.createdAt:null)):''),'client-sub'));
   if(!memberReady){root.append(el('p',memberError?'Не удалось сверить аккаунты с сервером.':'Загружаю данные клуба…','msg'));return}
-  // Role changes are independent of login/password editing and invitation creation.
+  const linkedApplication=selectedApp(d.id);
+  if(!m&&!d.inviteOpen&&!linkedApplication){
+   const actions=el('div',null,'actions');
+   const invite=button('Пригласить в клуб',()=>{d.inviteOpen=true;d.message='';drawCard(d)},'');invite.disabled=d.busy||!allowed();actions.append(invite);root.append(actions);
+   return;
+  }
+  // An account is required before assigning elevated permissions.
+  if(m){
   const roleSelect=el('select');roleSelect.setAttribute('aria-label','Уровень доступа');
   for(const [value,label] of Object.entries(clubRoleLabels)){const opt=el('option',label);opt.value=value;roleSelect.append(opt)}
   roleSelect.value=d.roleChoice??clubRole(m);roleSelect.disabled=!m||d.busy||!!d.edit||d.dirty;
@@ -206,7 +213,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   roleSave.disabled=roleSelect.disabled||roleSelect.value===clubRole(m);
   roleSelect.onchange=()=>{d.roleChoice=roleSelect.value===clubRole(m)?null:roleSelect.value;roleSave.disabled=d.roleChoice==null};
   const roleRow=el('div',null,'club-role-row');roleRow.append(field('Уровень доступа',roleSelect),roleSave);root.append(roleRow);
-  if(!m)root.append(el('p','Участница по умолчанию. Права можно изменить после создания аккаунта.','client-sub'));
+  }
   const edit=d.edit,login=input(edit?.login??m?.login??d.login),password=input(edit?.password??d.password);
   login.maxLength=32;login.placeholder='Латиница, цифры, . _ -';login.disabled=d.busy||!!m&&!edit;login.oninput=()=>{if(edit)edit.login=login.value;else d.login=login.value;d.dirty=true};
   password.inputMode='numeric';password.maxLength=edit?128:m?128:7;password.placeholder=m?'Пароль':'Нажмите кнопку генерации';password.readOnly=!edit&&(!m||d.secretState!=='missing');password.disabled=d.busy;
@@ -222,6 +229,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    const cancel=button('Отмена',()=>{d.edit=null;d.dirty=false;d.message='';if(d.secretState==='loading'){d.secretState='idle';d.loadedUid=null;loadPassword(d)}drawCard(d)});cancel.disabled=d.busy;actions.append(cancel);
   }else{
    if(!m||d.secretState==='missing'){const save=button('Сохранить',()=>void (m?saveLegacyPassword(d,m):saveAccount(d)),'' );save.disabled=d.busy;actions.append(save)}
+   if(!m&&!linkedApplication){const cancel=button('Отмена',()=>{if(d.dirty&&!confirm('Отменить создание аккаунта без сохранения?'))return;d.inviteOpen=false;d.login='';d.password='';d.dirty=false;d.message='';drawCard(d)});cancel.disabled=d.busy;actions.append(cancel)}
    if(m){
     const editButton=button('Редактировать',()=>{d.roleChoice=null;d.edit={login:m.login,password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'После сохранения прежние данные для входа перестанут действовать.':'Назначьте новый пароль. Старый пароль знать не нужно.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
     const create=button('Создать приглашение',()=>void createInvitation(d,m),'');create.disabled=d.busy||d.secretState!=='ready';actions.append(create);
@@ -387,13 +395,13 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   });
  }
  $('clubAppFilter').addEventListener('change',renderApplications);$('clubMemberSearch').addEventListener('input',renderMembers);
- add.addEventListener('click',async()=>{if(!allowed()||busy||!api)return;const id=await api.pick({name:'',phone:''});if(id)api.open(id,'members')});
+ add.addEventListener('click',async()=>{if(!allowed()||busy||!api)return;const id=await api.pick({name:'',phone:''});if(id){manualInviteId=id;api.open(id,'members')}});
  function start(){
   if(!allowed()||stopA||stopM)return;
   const token=++epoch;appReady=memberReady=appError=memberError=false;renderApplications();renderMembers();
-  stopA=onSnapshot(collection(db,'clubApplications'),{includeMetadataChanges:true},s=>{if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;applications=s.docs.map(d=>({id:d.id,...d.data()}));appReady=true;setBadge(applications.filter(x=>x.status==='new').length);renderApplications();},()=>{if(token===epoch){appReady=false;appError=true;renderApplications()}});
+  stopA=onSnapshot(collection(db,'clubApplications'),{includeMetadataChanges:true},s=>{if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;applications=s.docs.map(d=>({id:d.id,...d.data()}));appReady=true;setBadge(applications.filter(x=>x.status==='new').length);renderApplications();refreshCard();},()=>{if(token===epoch){appReady=false;appError=true;renderApplications()}});
   stopM=onSnapshot(collection(db,'clubMembers'),{includeMetadataChanges:true},s=>{if(token!==epoch||s.metadata.fromCache||s.metadata.hasPendingWrites)return;members=s.docs.map(d=>({id:d.id,...d.data()}));memberReady=true;notify()},()=>{if(token===epoch){memberReady=false;memberError=true;notify()}});
  }
- function clear(){epoch++;stopA?.();stopM?.();stopA=stopM=null;applications=[];members=[];preferred.clear();appReady=memberReady=appError=memberError=false;setBadge(0);if(invitationDialog?.open)invitationDialog.close();invitationDialog=null;draft=null;vaultKey=null;vaultPromise=null;legacyKey=null;vaultVersion++;appList.replaceChildren();memberList.replaceChildren();status('');}
+ function clear(){epoch++;stopA?.();stopM?.();stopA=stopM=null;applications=[];members=[];preferred.clear();manualInviteId=null;appReady=memberReady=appError=memberError=false;setBadge(0);if(invitationDialog?.open)invitationDialog.close();invitationDialog=null;draft=null;vaultKey=null;vaultPromise=null;legacyKey=null;vaultVersion++;appList.replaceChildren();memberList.replaceChildren();status('');}
  return{start,clear,requestLeave,setClientApi,onClients,card,active:id=>memberReady&&active(byClient(id)),saveProfile,unlockFromLogin};
 }
