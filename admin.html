@@ -505,7 +505,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 </dialog>
 
 <script type="module">
-import {mountClubAdmin,clubCrown} from './club-admin.js?v=4';
+import {mountClubAdmin,clubCrown} from './club-admin.js?v=5';
 import {mountGiftAdmin} from './gifts-admin.js?v=5.1';
 import {mountAdminReviews,reviewTransition} from './reviews.js?v=1';
 import {coursePanel} from './course-ui.js?v=6.22';
@@ -693,10 +693,8 @@ onAuthStateChanged(auth, user => {
     certificateDenominations.start();reviews.start();gifts.start();appearance.start();club.start();
     const signIn=pendingClubSignIn;pendingClubSignIn=null;
     if(signIn?.email===user.email?.toLowerCase())void club.unlockFromLogin(signIn.secret);
-    else void club.resumeFromSession(user);
     daily.auth(user);startAdminData();startExtra();courses.start();clients.start();daily.start();
   } else {
-    void club.forgetClubSession();
     services=[];bookings=[];bookingReady=false;schedule=null;scheduleDirty=false;scheduleReady=false;busyActions.clear();renderDayAgenda();
     $('list').replaceChildren();$('bookingList').replaceChildren();$('scheduleDays').replaceChildren();$('newCount').classList.add('hidden');
   }
