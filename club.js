@@ -49,7 +49,7 @@ function msg(el,value,error=false){el.textContent=value;el.classList.toggle('err
 const loginMsg=(v,e)=>msg($('clubLoginMessage'),v,e),applyMsg=(v,e)=>msg($('clubApplyMessage'),v,e);
 // Private sections are distinct hash-routed pages inside the verified member
 // shell. No personal data or protected content is included in the public HTML.
-const pageTitles={home:'Главная',videos:'Видеотека',events:'События клуба',chat:'Общение',forum:'Форум',profile:'Личный кабинет'};
+const pageTitles={home:'Главная',videos:'Видеотека',events:'Новости',chat:'Общение',forum:'Форум',profile:'Личный кабинет'};
 const publicNodes=[$('clubPublicTop'),$('clubPublicPicture'),$('clubPublicContent'),$('clubPublicFooter')].filter(Boolean);
 const privatePages=[...member.querySelectorAll('[data-club-page]')];
 const navLinks=[...member.querySelectorAll('[data-club-nav]')];

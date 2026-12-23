@@ -62,7 +62,7 @@
    <div class="club-dash-header-inner">
     <a href="#home" class="club-dash-brand" aria-label="Главная женского клуба"><img src="./club-dashboard-logo.webp" width="312" height="93" alt="Alzhelisa — Женский клуб"></a>
     <nav class="club-dash-nav" aria-label="Разделы клуба">
-     <a href="#home" data-club-nav="home">Главная</a><a href="#videos" data-club-nav="videos">Видеотека</a><a href="#events" data-club-nav="events">События</a><a href="#chat" data-club-nav="chat">Общение</a><a href="#forum" data-club-nav="forum">Форум</a><a href="#profile" data-club-nav="profile">Личный кабинет</a>
+     <a href="#home" data-club-nav="home">Главная</a><a href="#events" data-club-nav="events">Новости</a><a href="#videos" data-club-nav="videos">Видеотека</a><a href="#chat" data-club-nav="chat">Общение</a><a href="#forum" data-club-nav="forum">Форум</a><a href="#profile" data-club-nav="profile">Личный кабинет</a>
     </nav>
     <button id="clubLogout" type="button" class="club-dash-logout">Выйти</button>
    </div>
@@ -89,8 +89,8 @@
      </ul>
     </section>
     <div class="club-dash-shortcuts" aria-label="Разделы клуба">
+     <a href="#events" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><span>Новости</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#videos" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><span>Видеотека</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
-     <a href="#events" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconCalendar"/></svg><span>События клуба</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#chat" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><span>Общение</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
      <a href="#forum" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconChat"/></svg><span>Форум</span><span class="club-dash-arrow" aria-hidden="true">→</span></a><a href="#profile" class="club-dash-tile"><svg aria-hidden="true"><use href="#clubIconProfile"/></svg><span>Личный кабинет</span><span class="club-dash-arrow" aria-hidden="true">→</span></a>
     </div>
@@ -120,7 +120,7 @@
     </dialog>
    </section>
    <section data-club-page="events" class="club-dash-section" aria-labelledby="clubEventsHeading" hidden>
-    <h2 id="clubEventsHeading" class="sr-only">События клуба</h2>
+    <h2 id="clubEventsHeading" class="sr-only">Новости</h2>
     <nav id="clubEventCategories" class="club-video-categories" aria-label="Категории публикаций"></nav>
     <p id="clubEventStatus" class="club-video-status" role="status"></p>
     <div id="clubEventGrid" class="club-event-grid"></div>
@@ -193,6 +193,6 @@
 </main>
 <footer id="clubPublicFooter">Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=18"></script>
+<script type="module" src="./club.js?v=19"></script>
 </body>
 </html>
