@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { attachPhoneMask, validPhone } from './phone.js';
-import { loginEmail, validLogin, validName, activeMember } from './club-model.js?v=2';
+import { loginEmail, loginRouteId, validLogin, validName, activeMember } from './club-model.js?v=3';
 const memberApp=initializeApp(app.options,'alzhelisa-club');
 const auth=getAuth(memberApp), db=getFirestore(memberApp);
 const $=id=>document.getElementById(id),login=$('clubLogin'),apply=$('clubApply'),toggle=$('clubApplyToggle'),gate=$('clubGate'),member=$('clubMember'),loginBtn=$('clubSignIn');
@@ -33,7 +33,7 @@ function revealStage(next,focus=false){
  old.classList.remove('stage-enter');old.classList.add('stage-exit');
  let timeout;const complete=e=>{if(e&&e.target!==old)return;old.removeEventListener('animationend',complete);clearTimeout(timeout);finish()};
  old.addEventListener('animationend',complete);
- timeout=setTimeout(complete,reducedMotion()?760:960);
+ timeout=setTimeout(complete,reducedMotion()?1000:1400);
 }
 enter.addEventListener('click',e=>revealStage('login',e.detail===0));
 $('clubBackToEntrance').addEventListener('click',()=>{if(!loginBusy){login.elements.password.value='';loginMsg('');revealStage('entrance')}});
@@ -68,7 +68,7 @@ login.addEventListener('submit',async e=>{
  e.preventDefault();if(loginBusy||stage!=='login'||transitioning)return;
  if(!validLogin(login.elements.login.value)){loginMsg('Проверьте логин.',true);return}
  loginBusy=true;loginBtn.disabled=true;toggle.disabled=true;loginMsg('Входим…');
- try{await signInWithEmailAndPassword(auth,loginEmail(login.elements.login.value),login.elements.password.value);login.elements.password.value=''}
+ try{const value=login.elements.login.value;const route=await getDocFromServer(doc(db,'clubLoginRoutes',await loginRouteId(value)));await signInWithEmailAndPassword(auth,loginEmail(value,route.exists()?route.data().suffix:''),login.elements.password.value);login.elements.password.value=''}
  catch{loginMsg('Не удалось войти. Проверьте логин и пароль или обратитесь к администратору.',true);login.elements.password.value=''}
  finally{loginBusy=false;loginBtn.disabled=false;toggle.disabled=false}
 });

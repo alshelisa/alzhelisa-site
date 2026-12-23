@@ -1,8 +1,8 @@
 import { app,db,auth as adminAuth } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import { getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser,updatePassword } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import { getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { doc,collection,onSnapshot,getDocFromServer,runTransaction,serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { normalizeLogin,validLogin,loginEmail,fullName } from './club-model.js?v=2';
+import { normalizeLogin,validLogin,loginEmail,memberEmail,newAuthSuffix,loginRouteId,fullName } from './club-model.js?v=3';
 import { deriveClubKey,sealClubSecret,openClubSecret,vaultMarker,randomClubPassword,validClubPassword,newAdminClubKey,importAdminClubKey } from './club-vault.js?v=3';
 import { buildClubInvitation,showClubInvitation } from './club-invitation.js';
 const ADMIN='admin@alzhelisa.ru';
@@ -22,6 +22,7 @@ const active=m=>invited(m)&&m.active===true;
 const memberStatus=m=>!m?'Не состоит в клубе':!invited(m)?'Ожидает приглашения':m.active?'Участница клуба':'Доступ заблокирован';
 const appRef=id=>doc(db,'clubApplications',id), memberRef=id=>doc(db,'clubMembers',id), clientRef=id=>doc(db,'clients',id);
 const linkRef=id=>doc(db,'clubClientLinks',id), secretRef=id=>doc(db,'clubCredentials',id), verifierRef=()=>doc(db,'clubVault','main'), adminKeyRef=()=>doc(db,'clubVault','adminKey');
+const routeRef=async login=>doc(db,'clubLoginRoutes',await loginRouteId(login));
 const legacyContext=(id,uid)=>'club-credential:'+id+':'+uid;
 const secretContext=(id,uid)=>'club-credential:v2:'+id+':'+uid;
 const crownPaths=['M32 6c-4 6-4 14 0 22 4-8 4-16 0-22z','M32 28C26 26 20 20 19 11c6 1 10 5 13 11','M32 28c6-2 12-8 13-17-6 1-10 5-13 11','M32 28c-8 0-16-3-22-9 3-1 6-1 9 0M32 28c8 0 16-3 22-9-3-1-6-1-9 0','M14 34h36'];
@@ -98,7 +99,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   const token=epoch;
   try{
    const key=await ensureVault();
-   const s=await getDocFromServer(secretRef(d.id));if(d!==draft||token!==epoch)return;
+   const s=await getDocFromServer(secretRef(d.id));if(d!==draft||token!==epoch||d.edit)return;
    d.loadedVersion=vaultVersion;
    if(!s.exists()){d.secretState='missing';d.password=''}
    else{
@@ -106,9 +107,9 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
     if(previous.memberUid!==m.id)throw Error('Связь аккаунта изменилась.');
     if(previous.version===2)d.password=await openClubSecret(key,previous,secretContext(d.id,m.id));
     else if(previous.version===1){
-     if(!legacyKey){d.secretState='missing';d.message='Введите ранее назначенный пароль участницы один раз для переноса.';drawCard(d);return}
+     if(!legacyKey){d.secretState='missing';d.message='Можно назначить новый пароль через «Редактировать», старый вводить необязательно.';drawCard(d);return}
      try{d.password=await openClubSecret(legacyKey,previous,legacyContext(d.id,m.id))}
-     catch{d.secretState='missing';d.message='Введите ранее назначенный пароль участницы один раз для переноса.';drawCard(d);return}
+     catch{d.secretState='missing';d.message='Можно назначить новый пароль через «Редактировать», старый вводить необязательно.';drawCard(d);return}
      const sealed=await sealClubSecret(key,d.password,secretContext(d.id,m.id));
      await runTransaction(db,async tx=>{const existing=await tx.get(secretRef(d.id));if(existing.exists()&&existing.data().version===1)tx.update(secretRef(d.id),{...sealed,version:2})});
     }else throw Error('Неизвестный формат пароля.');
@@ -205,15 +206,15 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   if(!m||edit){const gen=button('⟳',()=>{const value=randomClubPassword();if(edit)edit.password=value;else d.password=value;password.value=value;d.dirty=true});gen.className='club-password-generate';gen.setAttribute('aria-label','Сгенерировать пароль из семи цифр');gen.title='Сгенерировать пароль из 7 цифр';gen.disabled=d.busy;pw.append(gen)}
   const form=el('div',null,'club-card-fields');form.append(field('Логин',login),field('Пароль',pw));root.append(form);
   if(m&&d.secretState==='error'){root.append(button('Повторить загрузку',()=>{d.loadedUid=null;d.secretState='idle';loadPassword(d)}));}
-  if(m&&d.secretState==='missing')root.append(el('p','Старый аккаунт: пароль ранее не сохранялся. Введите его для проверки и защищённого хранения.','client-sub'));
+  if(m&&d.secretState==='missing'&&!edit)root.append(el('p','Пароль в прежнем формате или не сохранён. Нажмите «Редактировать», чтобы назначить новый.','client-sub'));
   const actions=el('div',null,'actions');
   if(edit){
    const save=button('Сохранить',()=>void saveEditedCredentials(d,m),'');save.disabled=d.busy;actions.append(save);
-   const cancel=button('Отмена',()=>{d.edit=null;d.dirty=false;d.message='';drawCard(d)});cancel.disabled=d.busy;actions.append(cancel);
+   const cancel=button('Отмена',()=>{d.edit=null;d.dirty=false;d.message='';if(d.secretState==='loading'){d.secretState='idle';d.loadedUid=null;loadPassword(d)}drawCard(d)});cancel.disabled=d.busy;actions.append(cancel);
   }else{
    if(!m||d.secretState==='missing'){const save=button('Сохранить',()=>void (m?saveLegacyPassword(d,m):saveAccount(d)),'' );save.disabled=d.busy;actions.append(save)}
    if(m){
-    const editButton=button('Редактировать',()=>{d.edit={login:m.login,password:d.password};d.dirty=true;d.message='После сохранения прежние данные для входа перестанут действовать.';drawCard(d)});editButton.disabled=d.busy||d.secretState!=='ready';actions.append(editButton);
+    const editButton=button('Редактировать',()=>{d.edit={login:m.login,password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'После сохранения прежние данные для входа перестанут действовать.':'Назначьте новый пароль. Старый пароль знать не нужно.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
     const create=button('Создать приглашение',()=>void createInvitation(d,m),'');create.disabled=d.busy||d.secretState!=='ready';actions.append(create);
     if(invited(m)){const access=button(m.active?'Заблокировать':'Восстановить доступ',()=>void changeAccess(d,m),m.active?'danger':'ghost');access.disabled=d.busy;actions.append(access)}
    }
@@ -228,7 +229,8 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   d.busy=busy=true;d.message='Создаю аккаунт…';drawCard(d);
   let created=null,committed=false,record=null;
   try{
-   const key=await ensureVault();
+   const key=await ensureVault(),route=await routeRef(login);
+   if(members.some(x=>!x.replacedBy&&x.login===login)||(await getDocFromServer(route)).exists())throw Error('Этот логин уже занят. Выберите другой.');
    const profile=await getDocFromServer(clientRef(d.id));if(!profile.exists())throw Error('Карточка клиента не найдена.');
    const existing=await getDocFromServer(linkRef(d.id));if(existing.exists())throw Error('У этой клиентки уже есть аккаунт клуба.');
    await provisioningReady;await signOut(provisionAuth);
@@ -237,9 +239,9 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    const sealed=await sealClubSecret(key,password,secretContext(d.id,created.uid));
    record={...nameProjection(profile.data()),login,active:false,applicationId:app?.id||'',clientId:d.id,invitedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    await runTransaction(db,async tx=>{
-    const [p,l,m]=await Promise.all([tx.get(clientRef(d.id)),tx.get(linkRef(d.id)),tx.get(memberRef(created.uid))]);
+    const [p,l,m,r]=await Promise.all([tx.get(clientRef(d.id)),tx.get(linkRef(d.id)),tx.get(memberRef(created.uid)),tx.get(route)]);
     const a=app?await tx.get(appRef(app.id)):null;
-    if(!p.exists()||l.exists()||m.exists()||(a&&(!a.exists()||a.data().status!=='new'||a.data().clientId!==d.id)))throw Error('Карточка или заявка изменилась. Обновите данные.');
+    if(!p.exists()||l.exists()||m.exists()||r.exists()||(a&&(!a.exists()||a.data().status!=='new'||a.data().clientId!==d.id)))throw Error('Карточка или заявка изменилась. Обновите данные.');
     tx.set(linkRef(d.id),{memberUid:created.uid,createdAt:serverTimestamp()});
     tx.set(memberRef(created.uid),{...record,...nameProjection(p.data())});
     tx.set(secretRef(d.id),{memberUid:created.uid,...sealed,version:2,createdAt:serverTimestamp()});
@@ -255,83 +257,73 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
  async function saveLegacyPassword(d,m){
   if(!allowed()||d.busy||busy||!d.password)return;
   d.busy=busy=true;d.message='Проверяю пароль…';drawCard(d);const token=epoch,password=d.password;
-  try{const key=await ensureVault();await provisioningReady;await signOut(provisionAuth);const {user}=await signInWithEmailAndPassword(provisionAuth,loginEmail(m.login),password);if(user.uid!==m.id)throw Error('Пароль не соответствует аккаунту.');
+  try{const key=await ensureVault();await provisioningReady;await signOut(provisionAuth);const {user}=await signInWithEmailAndPassword(provisionAuth,memberEmail(m),password);if(user.uid!==m.id)throw Error('Пароль не соответствует аккаунту.');
    const sealed=await sealClubSecret(key,password,secretContext(d.id,m.id));
    await runTransaction(db,async tx=>{const existing=await tx.get(secretRef(d.id));if(existing.exists()){if(existing.data().version!==1||existing.data().memberUid!==m.id)throw Error('Пароль уже был сохранён. Откройте карточку заново.');tx.update(secretRef(d.id),{...sealed,version:2})}else tx.set(secretRef(d.id),{memberUid:m.id,...sealed,version:2,createdAt:serverTimestamp()})});
    d.dirty=false;d.secretState='ready';d.loadedUid=m.id;d.loadedVersion=vaultVersion;d.message='Пароль сохранён в защищённом хранилище.';
   }catch(e){d.message=e.code?.startsWith('auth/')?'Не удалось проверить ранее назначенный пароль.':e.message||'Не удалось сохранить пароль.'}
   finally{try{await signOut(provisionAuth)}catch{};busy=d.busy=false;if(token===epoch&&draft===d)drawCard(d)}
  }
- // A login change provisions a fresh Firebase identity (email enumeration
- // protection forbids changing a synthetic, non-deliverable email in place).
- // A single transaction transfers the common client link and revokes the old UID.
+ // Any credential reset is an atomic switch to a newly provisioned Auth UID.
+ // The shared client, club membership and invitation date remain intact.
+ // A random internal suffix allows the same visible login to be retained without
+ // knowing the old password; public lookup exposes only this opaque suffix.
  async function saveEditedCredentials(d,m){
-  if(!allowed()||d.busy||busy||!d.edit||!m||d.secretState!=='ready')return;
-  const login=normalizeLogin(d.edit.login),password=d.edit.password,oldPassword=d.password;
-  if(!validLogin(login)||(password!==oldPassword&&!validClubPassword(password))){d.message='Логин: 3–32 символа латиницей. Новый пароль: ровно 7 цифр.';drawCard(d);return}
-  if(login===m.login&&password===oldPassword){d.edit=null;d.dirty=false;d.message='Данные не изменились.';drawCard(d);return}
+  if(!allowed()||d.busy||busy||!d.edit||!m)return;
+  const login=normalizeLogin(d.edit.login),password=d.edit.password,oldPassword=d.secretState==='ready'?d.password:'';
+  if(!validLogin(login)||(!oldPassword||password!==oldPassword)&&!validClubPassword(password)){d.message='Логин: 3–32 символа латиницей. Назначьте пароль из 7 цифр.';drawCard(d);return}
+  if(login===m.login&&oldPassword&&password===oldPassword){d.edit=null;d.dirty=false;d.message='Данные не изменились.';drawCard(d);return}
   d.busy=busy=true;d.message='Сохраняю новые данные…';drawCard(d);
-  const token=epoch,rotate=login!==m.login;let replacement=null,changedAuth=false,attemptedPasswordUpdate=false,committed=false,oldUser=null,key=null,original=null,updated=null,retired=null,warning='';
+  const token=epoch,sameLogin=login===m.login,suffix=sameLogin?newAuthSuffix():'';
+  let replacement=null,committed=false,updated=null,retired=null;
   try{
-   key=await ensureVault();
-   const [current,link,credential]=await Promise.all([getDocFromServer(memberRef(m.id)),getDocFromServer(linkRef(d.id)),getDocFromServer(secretRef(d.id))]);
-   if(!current.exists()||current.data().replacedBy||current.data().login!==m.login||!link.exists()||link.data().memberUid!==m.id||!credential.exists()||credential.data().version!==2||credential.data().memberUid!==m.id)throw Error('Данные изменились. Откройте карточку заново.');
-   original=credential.data();
-   if(await openClubSecret(key,original,secretContext(d.id,m.id))!==oldPassword)throw Error('Пароль изменился. Откройте карточку заново.');
+   const key=await ensureVault(),priorRoute=await routeRef(m.login),targetRoute=sameLogin?priorRoute:await routeRef(login);
+   const [current,link,credential,target]=await Promise.all([getDocFromServer(memberRef(m.id)),getDocFromServer(linkRef(d.id)),getDocFromServer(secretRef(d.id)),getDocFromServer(targetRoute)]);
+   if(!current.exists()||current.data().replacedBy||current.data().login!==m.login||!link.exists()||link.data().memberUid!==m.id||credential.exists()&&credential.data().memberUid!==m.id)throw Error('Данные изменились. Откройте карточку заново.');
+   if(!sameLogin&&(target.exists()||members.some(x=>x.id!==m.id&&!x.replacedBy&&x.login===login)))throw Error('Этот логин уже занят. Выберите другой.');
+   const original=credential.exists()?credential.data():null;
    await provisioningReady;await signOut(provisionAuth);
-   oldUser=(await signInWithEmailAndPassword(provisionAuth,loginEmail(m.login),oldPassword)).user;
-   if(oldUser.uid!==m.id)throw Error('Не удалось подтвердить действующий аккаунт.');
    if(!allowed()||token!==epoch)throw Error('Сеанс изменился.');
-   if(rotate){
-    await signOut(provisionAuth);replacement=(await createUserWithEmailAndPassword(provisionAuth,loginEmail(login),password)).user;
-    const sealed=await sealClubSecret(key,password,secretContext(d.id,replacement.uid));
-    await runTransaction(db,async tx=>{
-     const [o,l,c,n]=await Promise.all([tx.get(memberRef(m.id)),tx.get(linkRef(d.id)),tx.get(secretRef(d.id)),tx.get(memberRef(replacement.uid))]);
-     if(!o.exists()||o.data().replacedBy||o.data().login!==m.login||!l.exists()||l.data().memberUid!==m.id||!c.exists()||c.data().cipher!==original.cipher||c.data().iv!==original.iv||n.exists())throw Error('Данные изменились. Откройте карточку заново.');
-     const old=o.data(),a=old.applicationId?await tx.get(appRef(old.applicationId)):null;
-     if(a?.exists()&&a.data().status==='approved'&&a.data().memberUid!==m.id)throw Error('Заявка уже связана с другим аккаунтом.');
-     const {replacedBy,...copy}=old;
-     updated={...copy,login,updatedAt:serverTimestamp()};retired={...old,active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()};
-     tx.set(memberRef(replacement.uid),updated);
-     tx.update(memberRef(m.id),{active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()});
-     tx.update(linkRef(d.id),{memberUid:replacement.uid});
-     tx.update(secretRef(d.id),{memberUid:replacement.uid,...sealed,version:2});
-     if(a?.exists()&&a.data().status==='approved')tx.update(appRef(old.applicationId),{memberUid:replacement.uid});
-    });committed=true;
-   }else{
-    const sealed=await sealClubSecret(key,password,secretContext(d.id,m.id));
-    attemptedPasswordUpdate=true;await updatePassword(oldUser,password);changedAuth=true;
-    await runTransaction(db,async tx=>{
-     const [l,c]=await Promise.all([tx.get(linkRef(d.id)),tx.get(secretRef(d.id))]);
-     if(!l.exists()||l.data().memberUid!==m.id||!c.exists()||c.data().cipher!==original.cipher||c.data().iv!==original.iv)throw Error('Данные изменились. Откройте карточку заново.');
-     tx.update(secretRef(d.id),{...sealed,version:2});
-    });committed=true;
-   }
+   replacement=(await createUserWithEmailAndPassword(provisionAuth,loginEmail(login,suffix),password)).user;
+   const sealed=await sealClubSecret(key,password,secretContext(d.id,replacement.uid));
+   await runTransaction(db,async tx=>{
+    const [o,l,c,n,previousRoute]=await Promise.all([tx.get(memberRef(m.id)),tx.get(linkRef(d.id)),tx.get(secretRef(d.id)),tx.get(memberRef(replacement.uid)),tx.get(priorRoute)]);
+    const destination=sameLogin?previousRoute:await tx.get(targetRoute);
+    if(!o.exists()||o.data().replacedBy||o.data().login!==m.login||!l.exists()||l.data().memberUid!==m.id||n.exists()||
+       (original?(!c.exists()||c.data().cipher!==original.cipher||c.data().iv!==original.iv):c.exists()))throw Error('Данные изменились. Откройте карточку заново.');
+    const old=o.data(),a=old.applicationId?await tx.get(appRef(old.applicationId)):null;
+    if(!sameLogin&&destination.exists())throw Error('Этот логин уже занят.');
+    if(previousRoute.exists()&&previousRoute.data().suffix!==old.authSuffix)throw Error('Данные входа уже изменились. Откройте карточку заново.');
+    if(a?.exists()&&a.data().status==='approved'&&a.data().memberUid!==m.id)throw Error('Заявка уже связана с другим аккаунтом.');
+    const {replacedBy,authSuffix,...copy}=old;
+    updated={...copy,login,...(suffix?{authSuffix:suffix}:{}),updatedAt:serverTimestamp()};retired={...old,active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()};
+    tx.set(memberRef(replacement.uid),updated);
+    tx.update(memberRef(m.id),{active:false,replacedBy:replacement.uid,updatedAt:serverTimestamp()});
+    tx.update(linkRef(d.id),{memberUid:replacement.uid});
+    if(c.exists())tx.update(secretRef(d.id),{memberUid:replacement.uid,...sealed,version:2});
+    else tx.set(secretRef(d.id),{memberUid:replacement.uid,...sealed,version:2,createdAt:serverTimestamp()});
+    if(sameLogin)tx.set(targetRoute,{suffix});
+    else if(previousRoute.exists())tx.delete(priorRoute);
+    if(a?.exists()&&a.data().status==='approved')tx.update(appRef(old.applicationId),{memberUid:replacement.uid});
+   });committed=true;
   }catch(e){
-   if(rotate&&replacement&&!committed){
-    try{const l=await getDocFromServer(linkRef(d.id));if(l.exists()&&l.data().memberUid===replacement.uid)committed=true;else if(allowed()&&token===epoch)await deleteUser(replacement)}catch{}
-   }else if(attemptedPasswordUpdate&&!committed){
-    try{const c=await getDocFromServer(secretRef(d.id));if(c.exists()&&c.data().memberUid===m.id){
-     const stored=await openClubSecret(key,c.data(),secretContext(d.id,m.id));
-     if(stored===password)committed=true;else if(changedAuth)await updatePassword(oldUser,stored);else{await signOut(provisionAuth);try{const changed=(await signInWithEmailAndPassword(provisionAuth,loginEmail(m.login),password)).user;if(changed.uid!==m.id)throw Error('Аккаунт изменился.');await updatePassword(changed,stored)}catch(err){if(err.code!=='auth/invalid-credential'&&err.code!=='auth/wrong-password')throw err}}
-    }}catch{warning=' Не удалось подтвердить итог изменения пароля. Не отправляйте приглашение до повторной проверки.'}
+   if(replacement&&!committed){
+    try{const link=await getDocFromServer(linkRef(d.id));if(link.exists()&&link.data().memberUid===replacement.uid)committed=true;else if(allowed()&&token===epoch)await deleteUser(replacement)}catch{}
    }
-   if(!committed)d.message=(e.code==='auth/email-already-in-use'?'Этот логин уже занят. Выберите другой.':e.message||'Не удалось изменить данные.')+warning;
+   if(!committed)d.message=e.code==='auth/email-already-in-use'?'Этот логин уже занят. Выберите другой.':e.message||'Не удалось изменить данные.';
   }
-  if(committed&&rotate){
-   // The old identity is already disabled by Firestore. Delete only the
-   // superseded Auth record after verifying the new link was committed.
-   try{await signOut(provisionAuth);const obsolete=(await signInWithEmailAndPassword(provisionAuth,loginEmail(m.login),oldPassword)).user;if(obsolete.uid===m.id)await deleteUser(obsolete)}catch{/* The old UID still has no club access. */}
+  if(committed&&oldPassword){
+   // Old UID is already denied by Firestore; optional cleanup of the obsolete Auth
+   // user is possible only if we know the previous password. It is never required.
+   try{await signOut(provisionAuth);const obsolete=(await signInWithEmailAndPassword(provisionAuth,memberEmail(m),oldPassword)).user;if(obsolete.uid===m.id)await deleteUser(obsolete)}catch{}
   }
   try{await signOut(provisionAuth)}catch{};busy=d.busy=false;
   if(token!==epoch||draft!==d)return;
   if(committed){
-   if(rotate){
-    const newId=replacement.uid;
-    members=members.filter(x=>x.id!==m.id&&x.id!==newId).concat({id:m.id,...(retired||m),active:false,replacedBy:newId},{...(updated||m),id:newId,login});
-    d.loadedUid=newId;
-   }else d.loadedUid=m.id;
-   d.edit=null;d.dirty=false;d.login=login;d.password=password;d.secretState='ready';d.loadedVersion=vaultVersion;d.message='Данные изменены. Можно создать новое приглашение.';renderMembers();renderApplications();api?.changed?.();
+   const newId=replacement.uid;
+   members=members.filter(x=>x.id!==m.id&&x.id!==newId).concat({id:m.id,...(retired||m),active:false,replacedBy:newId},{...(updated||m),id:newId,login});
+   d.loadedUid=newId;d.edit=null;d.dirty=false;d.login=login;d.password=password;d.secretState='ready';d.loadedVersion=vaultVersion;d.message='Данные изменены. Можно создать новое приглашение.';
+   renderMembers();renderApplications();api?.changed?.();
   }
   drawCard(d);
  }
