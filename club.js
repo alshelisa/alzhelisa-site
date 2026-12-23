@@ -2,6 +2,7 @@ import { app } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {mountClubVideos} from './club-videos.js';
 import { attachPhoneMask, validPhone } from './phone.js';
 import { loginEmail, loginRouteId, validLogin, validName, activeMember, clubRole, clubRoleLabels, clubCanEdit, clubCanManage } from './club-model.js?v=4';
 const memberApp=initializeApp(app.options,'alzhelisa-club');
@@ -49,10 +50,12 @@ const publicNodes=[$('clubPublicTop'),$('clubPublicPicture'),$('clubPublicConten
 const privatePages=[...member.querySelectorAll('[data-club-page]')];
 const navLinks=[...member.querySelectorAll('[data-club-nav]')];
 let memberVerified=false;
+const videos=mountClubVideos({db,root:member});
 function requestedPage(){const key=location.hash.slice(1);return Object.hasOwn(pageTitles,key)?key:'home'}
 function renderMemberPage(scroll=false){
  if(!memberVerified||member.hidden)return;
  const key=requestedPage();
+ videos.setVisible(key==='videos');
  for(const section of privatePages)section.hidden=section.dataset.clubPage!==key;
  for(const link of navLinks){if(link.dataset.clubNav===key)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current')}
  document.title=pageTitles[key]+' · Alzhelisa — Женский клуб';
@@ -66,13 +69,13 @@ function renderMemberData(data){
  const role=clubRole(data);$('clubProfileRole').textContent=clubRoleLabels[role];
  member.dataset.clubRole=role;
  member.classList.toggle('club-can-edit',clubCanEdit(data));
- member.classList.toggle('club-can-manage',clubCanManage(data));
+ member.classList.toggle('club-can-manage',clubCanManage(data));videos.manage(clubCanManage(data));
  const entered=data.invitedAt??(!('clientId' in data)?data.createdAt:null);
  let date='';try{if(entered?.toDate)date=new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'Asia/Yekaterinburg'}).format(entered.toDate())}catch{}
  $('clubProfileDate').textContent=date;$('clubProfileDateRow').hidden=!date;
 }
 function closeMember(){
- memberVerified=false;member.hidden=true;gate.hidden=false;
+ memberVerified=false;videos.clear();videos.manage(false);member.hidden=true;gate.hidden=false;
  delete member.dataset.clubRole;member.classList.remove('club-can-edit','club-can-manage');$('clubProfileRole').textContent='';
  for(const item of publicNodes)item.hidden=false;
  for(const section of privatePages)section.hidden=true;

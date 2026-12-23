@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Montserrat:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./club.css?v=7">
-<link rel="stylesheet" href="./club-home.css?v=1">
+<link rel="stylesheet" href="./club-home.css?v=2">
 </head>
 <body>
 <header class="club-top" id="clubPublicTop"><a class="back" href="./" aria-label="Вернуться на сайт салона">‹ На сайт салона</a><span class="club-top-name">ALZHELISA · ЖЕНСКИЙ КЛУБ</span></header>
@@ -92,8 +92,28 @@
    </section>
    <section data-club-page="videos" class="club-dash-section" aria-labelledby="clubVideosHeading" hidden>
     <a href="#home" class="club-dash-return">‹ На главную</a>
-    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><h2 id="clubVideosHeading">Видеотека</h2><p>Личные практики, полезные видео и обращения Алёны.</p></div>
-    <div class="club-dash-empty"><p>Здесь будут появляться видео для участниц клуба.</p><span>Скоро</span></div>
+    <div class="club-dash-section-head"><svg aria-hidden="true"><use href="#clubIconVideo"/></svg><h2 id="clubVideosHeading">Видеотека</h2><p>Время для себя</p></div>
+    <nav id="clubVideoCategories" class="club-video-categories" aria-label="Подкатегории видеотеки"></nav>
+    <p id="clubVideoStatus" class="club-video-status" role="status"></p>
+    <div id="clubVideoGrid" class="club-video-grid"></div>
+    <div id="clubVideoEmpty" class="club-dash-empty"><p id="clubVideoEmptyText">Загружаем видеотеку…</p></div>
+    <button type="button" id="clubVideoAdd" class="club-video-add" hidden aria-label="Добавить ролик" title="Добавить ролик">+</button>
+    <dialog id="clubVideoPlayerDialog" class="club-video-dialog club-video-player" aria-labelledby="clubVideoPlayerTitle">
+      <div class="club-video-dialog-heading"><h3 id="clubVideoPlayerTitle"></h3><button type="button" id="clubVideoPlayerClose" class="club-video-close" aria-label="Закрыть видео">×</button></div>
+      <div id="clubVideoFrame" class="club-video-frame"></div>
+      <p id="clubVideoPlayerDescription" class="club-video-player-description"></p>
+    </dialog>
+    <dialog id="clubVideoFormDialog" class="club-video-dialog club-video-form-dialog" aria-labelledby="clubVideoFormTitle">
+      <div class="club-video-dialog-heading"><h3 id="clubVideoFormTitle">Добавить ролик</h3><button type="button" id="clubVideoFormClose" class="club-video-close" aria-label="Закрыть форму">×</button></div>
+      <form id="clubVideoForm" class="club-video-form">
+        <label>Название ролика<input name="title" maxlength="150" required placeholder="Введите название"></label>
+        <label>Ссылка на ролик<input name="link" type="url" maxlength="500" required placeholder="https://rutube.ru/video/…"></label>
+        <label>Описание ролика<textarea name="description" maxlength="2500" rows="4" placeholder="Кратко о ролике"></textarea></label>
+        <label>Подкатегория<select name="category"></select></label>
+        <p id="clubVideoFormMessage" role="status" class="club-video-status"></p>
+        <div class="club-video-form-actions"><button type="button" id="clubVideoCancel">Отмена</button><button type="submit" id="clubVideoSave">Сохранить</button></div>
+      </form>
+    </dialog>
    </section>
    <section data-club-page="events" class="club-dash-section" aria-labelledby="clubEventsHeading" hidden>
     <a href="#home" class="club-dash-return">‹ На главную</a>
@@ -116,6 +136,6 @@
 </main>
 <footer id="clubPublicFooter">Alzhelisa · Женский клуб</footer>
 <noscript><p>Для входа и подачи заявки необходимо включить JavaScript.</p></noscript>
-<script type="module" src="./club.js?v=10"></script>
+<script type="module" src="./club.js?v=11"></script>
 </body>
 </html>
