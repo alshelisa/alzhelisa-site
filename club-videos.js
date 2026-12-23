@@ -37,7 +37,7 @@ export function mountClubVideos({db,root}){
   select.value=categories.some(c=>c.id===selected)?selected:'';
  }
  function render(){
-  plus.hidden=!active||!admin||!categoryReady||!videoReady||error;
+  plus.hidden=!active||!admin;plus.disabled=!categoryReady||!videoReady||error;
   categoriesBar.replaceChildren();grid.replaceChildren();empty.hidden=true;status.textContent='';
   if(!active)return;
   if(error){empty.hidden=false;emptyText.textContent='Не удалось загрузить видеотеку. Откройте раздел ещё раз.';return}
