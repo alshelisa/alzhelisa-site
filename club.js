@@ -3,7 +3,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, setPersistence, browserSessionPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { getFirestore, doc, getDocFromServer, onSnapshot, addDoc, collection, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { attachPhoneMask, validPhone } from './phone.js';
-import { loginEmail, loginRouteId, validLogin, validName, activeMember } from './club-model.js?v=3';
+import { loginEmail, loginRouteId, validLogin, validName, activeMember, clubRole, clubRoleLabels, clubCanEdit, clubCanManage } from './club-model.js?v=4';
 const memberApp=initializeApp(app.options,'alzhelisa-club');
 const auth=getAuth(memberApp), db=getFirestore(memberApp);
 const $=id=>document.getElementById(id),login=$('clubLogin'),apply=$('clubApply'),toggle=$('clubApplyToggle'),gate=$('clubGate'),member=$('clubMember'),loginBtn=$('clubSignIn');
@@ -63,12 +63,17 @@ function renderMemberData(data){
  const first=String(data.firstName||'').trim();
  $('clubMemberName').textContent=first?'Добро пожаловать, '+first+'!':'Добро пожаловать в клуб!';
  $('clubProfileName').textContent=first||'—';
+ const role=clubRole(data);$('clubProfileRole').textContent=clubRoleLabels[role];
+ member.dataset.clubRole=role;
+ member.classList.toggle('club-can-edit',clubCanEdit(data));
+ member.classList.toggle('club-can-manage',clubCanManage(data));
  const entered=data.invitedAt??(!('clientId' in data)?data.createdAt:null);
  let date='';try{if(entered?.toDate)date=new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeZone:'Asia/Yekaterinburg'}).format(entered.toDate())}catch{}
  $('clubProfileDate').textContent=date;$('clubProfileDateRow').hidden=!date;
 }
 function closeMember(){
  memberVerified=false;member.hidden=true;gate.hidden=false;
+ delete member.dataset.clubRole;member.classList.remove('club-can-edit','club-can-manage');$('clubProfileRole').textContent='';
  for(const item of publicNodes)item.hidden=false;
  for(const section of privatePages)section.hidden=true;
  for(const link of navLinks)link.removeAttribute('aria-current');

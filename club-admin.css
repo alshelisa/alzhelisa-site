@@ -36,6 +36,11 @@
 .club-vault-unlock{display:flex;align-items:end;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
 .club-vault-unlock label{flex:1;min-width:0}
 .club-card-panel .actions{justify-content:flex-start}
+.club-role-row{display:flex;align-items:flex-end;gap:12px;margin:14px 0 4px;flex-wrap:wrap}
+.club-role-row label{flex:1 1 180px;max-width:310px;min-width:0}
+.club-role-row select{width:100%;height:40px;border:1px solid var(--line);background:#291b11;color:var(--text);border-radius:11px;padding:0 12px}
+.club-role-row button{min-height:40px}
+
 .club-invitation-dialog{width:min(95vw,850px);max-height:93dvh;overflow:auto}
 .club-invitation-dialog img{width:100%;display:block;margin:16px 0;border-radius:8px}
 .club-download{display:inline-flex;align-items:center;border-radius:30px;padding:10px 18px;border:1px solid var(--gold2);background:#392619;color:var(--text);text-decoration:none}

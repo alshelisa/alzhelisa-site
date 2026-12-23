@@ -15,3 +15,9 @@ export async function loginRouteId(s){
 export const validName=s=>{const t=String(s??'').trim();return t.length>=2&&t.length<=60};
 export const fullName=m=>[m.lastName,m.firstName,m.middleName].filter(Boolean).join(' ');
 export const activeMember=(snap,user)=>!!(user&&snap?.exists()&&snap.data()?.active===true&&(!('clientId' in snap.data())||snap.data()?.invitedAt!=null)&&snap.data()?.login&&memberEmail(snap.data())===user.email);
+
+// Existing accounts without a role retain ordinary participant access.
+export const clubRoleLabels=Object.freeze({member:'Участница',editor:'Редактор',admin:'Администратор'});
+export const clubRole=m=>Object.hasOwn(clubRoleLabels,m?.role)?m.role:'member';
+export const clubCanEdit=m=>['editor','admin'].includes(clubRole(m));
+export const clubCanManage=m=>clubRole(m)==='admin';

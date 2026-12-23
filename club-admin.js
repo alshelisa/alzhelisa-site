@@ -2,7 +2,7 @@ import { app,db,auth as adminAuth } from './fb.js';
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import { getAuth,setPersistence,inMemoryPersistence,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut,deleteUser } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import { doc,collection,onSnapshot,getDocFromServer,runTransaction,serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
-import { normalizeLogin,validLogin,loginEmail,memberEmail,newAuthSuffix,loginRouteId,fullName } from './club-model.js?v=3';
+import { normalizeLogin,validLogin,loginEmail,memberEmail,newAuthSuffix,loginRouteId,fullName,clubRole,clubRoleLabels } from './club-model.js?v=4';
 import { deriveClubKey,sealClubSecret,openClubSecret,vaultMarker,randomClubPassword,validClubPassword,newAdminClubKey,importAdminClubKey } from './club-vault.js?v=3';
 import { buildClubInvitation,showClubInvitation } from './club-invitation.js';
 const ADMIN='admin@alzhelisa.ru';
@@ -44,7 +44,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
  function setClientApi(value){api=value}
  function requestLeave(next){
   if(busy||draft?.busy){if(draft){draft.message='Дождитесь завершения сохранения.';drawCard(draft)}else status('Дождитесь завершения сохранения.');return}
-  if(draft?.dirty&&!confirm('Есть несохранённые данные клуба. Выйти без сохранения?'))return;
+  if((draft?.dirty||draft?.roleChoice!=null)&&!confirm('Есть несохранённые данные клуба. Выйти без сохранения?'))return;
   if(invitationDialog?.open)invitationDialog.close();
   draft=null;next();
  }
@@ -179,7 +179,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    const display=p?profileName(p):fullName(m),row=button(null,()=>p?api.open(p.id,'members'):void linkLegacy(m));
    const who=el('span',null,'client-list-identity'),title=el('strong',null,'client-name-with-crown');title.append(document.createTextNode(display));if(active(m))title.append(clubCrown());
    who.append(title,el('small',p?p.phone:'Связать с общей карточкой'));
-   const end=el('span',null,'client-list-revenue');end.append(el('strong',memberStatus(m)),el('small',m.login));row.append(el('span',display.slice(0,1).toUpperCase(),'client-avatar'),who,end,el('span','›','client-list-arrow'));list.append(row);
+   const end=el('span',null,'client-list-revenue');end.append(el('strong',memberStatus(m)),el('small',m.login+' · '+clubRoleLabels[clubRole(m)]));row.append(el('span',display.slice(0,1).toUpperCase(),'client-avatar'),who,end,el('span','›','client-list-arrow'));list.append(row);
   }
   memberList.replaceChildren(list);
  }
@@ -198,6 +198,15 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   const m=byClient(d.id),root=d.node;
   root.replaceChildren(el('h3','Женский клуб'),el('p',memberStatus(m)+' · Дата вступления: '+dateText(m?.invitedAt??(m&&!('clientId' in m)?m.createdAt:null)),'client-sub'));
   if(!memberReady){root.append(el('p',memberError?'Не удалось сверить аккаунты с сервером.':'Загружаю данные клуба…','msg'));return}
+  // Role changes are independent of login/password editing and invitation creation.
+  const roleSelect=el('select');roleSelect.setAttribute('aria-label','Уровень доступа');
+  for(const [value,label] of Object.entries(clubRoleLabels)){const opt=el('option',label);opt.value=value;roleSelect.append(opt)}
+  roleSelect.value=d.roleChoice??clubRole(m);roleSelect.disabled=!m||d.busy||!!d.edit||d.dirty;
+  const roleSave=button('Сохранить права',()=>void saveRole(d,m),'ghost');
+  roleSave.disabled=roleSelect.disabled||roleSelect.value===clubRole(m);
+  roleSelect.onchange=()=>{d.roleChoice=roleSelect.value===clubRole(m)?null:roleSelect.value;roleSave.disabled=d.roleChoice==null};
+  const roleRow=el('div',null,'club-role-row');roleRow.append(field('Уровень доступа',roleSelect),roleSave);root.append(roleRow);
+  if(!m)root.append(el('p','Участница по умолчанию. Права можно изменить после создания аккаунта.','client-sub'));
   const edit=d.edit,login=input(edit?.login??m?.login??d.login),password=input(edit?.password??d.password);
   login.maxLength=32;login.placeholder='Латиница, цифры, . _ -';login.disabled=d.busy||!!m&&!edit;login.oninput=()=>{if(edit)edit.login=login.value;else d.login=login.value;d.dirty=true};
   password.inputMode='numeric';password.maxLength=edit?128:m?128:7;password.placeholder=m?'Пароль':'Нажмите кнопку генерации';password.readOnly=!edit&&(!m||d.secretState!=='missing');password.disabled=d.busy;
@@ -214,12 +223,25 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
   }else{
    if(!m||d.secretState==='missing'){const save=button('Сохранить',()=>void (m?saveLegacyPassword(d,m):saveAccount(d)),'' );save.disabled=d.busy;actions.append(save)}
    if(m){
-    const editButton=button('Редактировать',()=>{d.edit={login:m.login,password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'После сохранения прежние данные для входа перестанут действовать.':'Назначьте новый пароль. Старый пароль знать не нужно.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
+    const editButton=button('Редактировать',()=>{d.roleChoice=null;d.edit={login:m.login,password:d.secretState==='ready'?d.password:''};d.dirty=true;d.message=d.secretState==='ready'?'После сохранения прежние данные для входа перестанут действовать.':'Назначьте новый пароль. Старый пароль знать не нужно.';drawCard(d)});editButton.disabled=d.busy;actions.append(editButton);
     const create=button('Создать приглашение',()=>void createInvitation(d,m),'');create.disabled=d.busy||d.secretState!=='ready';actions.append(create);
     if(invited(m)){const access=button(m.active?'Заблокировать':'Восстановить доступ',()=>void changeAccess(d,m),m.active?'danger':'ghost');access.disabled=d.busy;actions.append(access)}
    }
   }
   root.append(actions,el('p',d.message,'msg'));
+ }
+ async function saveRole(d,m){
+  if(!allowed()||d.busy||busy||d.dirty||d.edit||!m||d.roleChoice==null||!Object.hasOwn(clubRoleLabels,d.roleChoice))return;
+  const role=d.roleChoice,token=epoch;d.busy=busy=true;d.message='Сохраняю права…';drawCard(d);
+  try{
+   await runTransaction(db,async tx=>{
+    const [s,l]=await Promise.all([tx.get(memberRef(m.id)),tx.get(linkRef(d.id))]);
+    if(!s.exists()||!l.exists()||l.data().memberUid!==m.id||s.data().clientId!==d.id||s.data().replacedBy||clubRole(s.data())!==clubRole(m))throw Error('Аккаунт или права изменились. Откройте карточку заново.');
+    tx.update(memberRef(m.id),{role,updatedAt:serverTimestamp()});
+   });
+   if(token===epoch&&draft===d){d.roleChoice=null;d.message='Права сохранены: '+clubRoleLabels[role]+'.';updateLocal({...byClient(d.id),id:m.id,role});}
+  }catch(e){if(token===epoch&&draft===d)d.message=e.message||'Не удалось сохранить права.'}
+  finally{busy=d.busy=false;if(token===epoch&&draft===d)drawCard(d)}
  }
  async function saveAccount(d){
   if(!allowed()||d.busy||busy||byClient(d.id))return;
@@ -237,7 +259,7 @@ export function mountClubAdmin(host,badge,workspaceBadge=null){
    if(!allowed()||token!==epoch)throw Error('Сеанс изменился.');
    created=(await createUserWithEmailAndPassword(provisionAuth,loginEmail(login),password)).user;
    const sealed=await sealClubSecret(key,password,secretContext(d.id,created.uid));
-   record={...nameProjection(profile.data()),login,active:false,applicationId:app?.id||'',clientId:d.id,invitedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+   record={...nameProjection(profile.data()),login,role:'member',active:false,applicationId:app?.id||'',clientId:d.id,invitedAt:null,createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    await runTransaction(db,async tx=>{
     const [p,l,m,r]=await Promise.all([tx.get(clientRef(d.id)),tx.get(linkRef(d.id)),tx.get(memberRef(created.uid)),tx.get(route)]);
     const a=app?await tx.get(appRef(app.id)):null;
