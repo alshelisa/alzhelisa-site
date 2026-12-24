@@ -188,6 +188,22 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 }
 </style>
 <link rel="stylesheet" href="./club-admin.css?v=4">
+<style id="admin-button-shape">
+/* Shared admin-only shape, including dynamically rendered controls and dialogs. */
+body button,
+body input[type="button"],
+body input[type="submit"],
+body input[type="reset"],
+body a.ghost,
+body a.club-download,
+body a.btn,
+body a.button,
+body [role="button"],
+body .manual-client-switch {
+  border-radius: 3px !important;
+}
+body input[type="file"]::file-selector-button { border-radius: 3px !important; }
+</style>
 </head>
 <body>
 <div class="wrap">
