@@ -1,0 +1,58 @@
+/* Public salon and bonus catalogue only. Cozy mode leaves all existing styles untouched. */
+html[data-site-style="strict"] :is(
+  button, .btn, a.button, a.ghost, [role="button"], .club-entry-link,
+  .card, .fact, .cc, .gift, .gift-teaser, .gift-feature, .gift-feature .gift-art,
+  .gift-steps, .gift-card, .gift-ribbon, .gift-dialog,
+  .az-gallery-card, .az-gallery-link, .az-gallery-dialog, .az-gallery-dialog img,
+  .az-review-card, .az-review-form, .az-review-rating label,
+  .az-review-field input, .az-review-form textarea,
+  .modal, .sum, .order-price, .time-mobile.bad, .course-dialog,
+  input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+  select, textarea, #top-bar .book-top, #top-bar .burger, #top-bar .club-mobile-link
+) { border-radius: 3px !important; }
+html[data-site-style="strict"] input[type="file"]::file-selector-button {border-radius:3px!important}
+html[data-site-style="strict"] .az-gallery-nav button::before {border-radius:3px!important}
+/* Poster art has five controls drawn into the background. The strict mode
+   paints live rectangular controls over just those areas, preserving the themes,
+   existing hotspots, labels, keyboard navigation and snowy caps. */
+.poster .strict-cta,.poster .strict-icon {display:none}
+html[data-site-style="strict"] .poster {container-type:inline-size}
+html[data-site-style="strict"] .poster .hs.pill {
+  left:34.3%!important;top:49.05%!important;width:31.1%!important;height:6.25%!important;
+  display:grid;place-items:center;
+  color:#f8e7c9;
+  border:1px solid #dca75d;
+  background:linear-gradient(180deg,#674016,#39200c);
+  box-shadow:0 0 16px #d9a24b50,inset 0 1px 0 #f0c27a80;
+}
+html[data-site-style="strict"] .poster .strict-cta {
+  display:block;white-space:nowrap;font:500 clamp(10px,2.45cqw,31px)/1.1 var(--serif);
+}
+html[data-site-style="strict"] .poster .hs.box {
+  top:73.5%!important;height:15.4%!important;width:15.95%!important;
+  background:transparent;box-shadow:none;
+}
+html[data-site-style="strict"] .poster .hs[data-tab="massage"] {left:8.2%!important}
+html[data-site-style="strict"] .poster .hs[data-tab="spa"] {left:31.35%!important}
+html[data-site-style="strict"] .poster .hs[data-tab="care"] {left:54%!important}
+html[data-site-style="strict"] .poster .hs[data-go="certificates"] {left:76.5%!important}
+html[data-site-style="strict"] .poster .strict-icon {
+  position:absolute;inset:0 0 auto;height:67%;
+  display:grid;place-items:center;
+  background:linear-gradient(180deg,#2f1b0d,#241209 70%,#3d220d);
+  border:1px solid #b17c38;border-radius:3px;
+  color:#f0c27a;box-shadow:inset 0 1px 0 #e3ad5733;
+}
+html[data-site-style="strict"] .poster .strict-icon svg {
+  width:60%;height:76%;max-width:118px;stroke:currentColor;stroke-width:2.1;fill:none;
+}
+html[data-site-style="strict"] .poster .hs.box:hover .strict-icon {
+  border-color:#f0c27a;box-shadow:0 0 14px #f0c27a66;
+}
+html[data-site-style="strict"]:is([data-site-theme="winter"],[data-site-theme="crystal"],[data-site-theme="palace"]) .poster .hs.pill {
+  left:34.3%!important;top:49.25%!important;width:31.1%!important;height:5.98%!important;
+}
+html[data-site-style="strict"]:is([data-site-theme="winter"],[data-site-theme="crystal"],[data-site-theme="palace"]) .poster .hs.box {
+  top:73%!important;height:15.3%!important;
+}
+html[data-site-style="strict"]:is([data-site-theme="winter"],[data-site-theme="crystal"],[data-site-theme="palace"]) .poster .strict-icon {top:4%;height:67%}

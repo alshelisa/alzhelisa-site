@@ -266,7 +266,24 @@ body input[type="file"]::file-selector-button { border-radius: 3px !important; }
 #appearancePanel .head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px;margin-bottom:17px}#appearancePanel h2{margin:0;color:var(--gold);font:600 32px 'Cormorant Garamond',Georgia,serif}#appearancePanel .intro{font-size:13px;color:var(--muted);margin:5px 0 0;line-height:1.5}.running{border:1px solid var(--line);border-radius:30px;padding:7px 11px;font-size:12px;white-space:nowrap;color:var(--muted)}.running b{color:var(--text);font-weight:500}
 .themes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;border:0;padding:0;margin:0}.theme{position:relative;display:block;cursor:pointer;padding:9px;border:1px solid var(--line);border-radius:14px;background:#1b100a;overflow:hidden;font-size:13px}.theme:has(:checked){border-color:#e4ad60;box-shadow:0 0 0 1px #e4ad6033;background:#2b1b10}.theme:focus-within{outline:2px solid var(--gold);outline-offset:2px}.tile-preview{display:block;width:100%;aspect-ratio:1.54;object-fit:cover;object-position:top;border-radius:8px;background:#190c05}.theme-meta{display:flex;align-items:flex-start;gap:10px;padding:11px 5px 5px}.theme-meta input{width:16px;height:16px;flex:none;margin:2px 0 0;accent-color:#e3ae66}.theme-meta b{display:block;color:var(--text);font-size:15px;font-weight:600;margin:0 0 4px}.theme-meta small{font-size:12px;color:var(--muted);line-height:1.4;display:block}.save-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:13px;margin-top:18px;padding-top:15px;border-top:1px solid #7d59383f}.save-row span{font-size:12px;color:var(--muted);line-height:1.45}.save-row button{font-size:14px;font-weight:600;background:linear-gradient(180deg,#68421f,#422710)}.save-row button:disabled{cursor:default}
 @media(max-width:620px){#appearancePanel{padding:15px} .themes{grid-template-columns:1fr} .save-row button{width:100%}}
-#appearancePanel .theme:has(:disabled){cursor:default}#appearancePanel .theme:has(:disabled) input{opacity:.65}#appearanceMsg:not(:empty){width:100%}#appearancePanel .winter-preview{position:relative;overflow:hidden;border-radius:8px}#appearancePanel .winter-preview img{position:absolute;left:0;top:0;width:100%;height:auto}#appearancePanel .winter-preview .overlay{height:auto}</style><section id="appearancePanel" class="hidden" aria-labelledby="appearanceTitle">
+#appearancePanel .theme:has(:disabled){cursor:default}#appearancePanel .theme:has(:disabled) input{opacity:.65}#appearanceMsg:not(:empty){width:100%}#appearancePanel .winter-preview{position:relative;overflow:hidden;border-radius:8px}#appearancePanel .winter-preview img{position:absolute;left:0;top:0;width:100%;height:auto}#appearancePanel .winter-preview .overlay{height:auto}#appearancePanel .appearance-tabs{display:flex;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:13px;margin-bottom:20px}
+#appearancePanel .appearance-tabs button{background:transparent;border-color:var(--line)}
+#appearancePanel .appearance-tabs button[aria-pressed="true"]{border-color:var(--gold);background:rgba(201,139,60,.25);color:var(--gold);font-weight:600}
+#appearancePanel [hidden]{display:none!important}
+#appearancePanel .style-preview{--preview-radius:22px;--preview-button:30px;display:grid;gap:12px;padding:17px;background:#120a06;border:1px solid var(--line);min-height:130px}
+#appearancePanel .style-preview.strict{--preview-radius:3px;--preview-button:3px}
+#appearancePanel .style-preview .sample-tabs{display:flex;gap:6px;justify-content:center}
+#appearancePanel .style-preview .sample-tabs span,#appearancePanel .style-preview .sample-button{border:1px solid var(--gold2);border-radius:var(--preview-button);padding:5px 10px;font-size:12px;color:var(--gold);white-space:nowrap;}
+#appearancePanel .style-preview .sample-card{background:linear-gradient(140deg,#2c1c10,#1c110a);border:1px solid var(--line);border-radius:var(--preview-radius);padding:14px;font:600 20px 'Cormorant Garamond',Georgia,serif}
+#appearancePanel .style-preview .sample-bottom{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px;padding-top:9px;border-top:1px solid var(--line);color:var(--gold)}
+#appearancePanel .style-preview .sample-button{font:400 12px Montserrat,system-ui,sans-serif;background:#3b2411}
+#appearancePanel #siteStyleMsg:not(:empty){width:100%}
+</style><section id="appearancePanel" class="hidden" aria-label="Оформление сайта">
+<nav class="appearance-tabs" aria-label="Настройки оформления">
+ <button type="button" id="appearanceHomeTab" aria-controls="appearanceHomePane" aria-pressed="true">Оформление главной</button>
+ <button type="button" id="appearanceStyleTab" aria-controls="appearanceStylePane" aria-pressed="false">Стиль</button>
+</nav>
+<div id="appearanceHomePane" aria-labelledby="appearanceTitle">
 <div class="head"><div><h2 id="appearanceTitle">Оформление главной</h2><p class="intro">Выберите, как главная страница будет выглядеть для посетителей.</p></div><span class="running">Сейчас активно: <b id="appearanceCurrent">Загрузка…</b></span></div>
 <form id="appearanceForm"><fieldset class="themes" disabled aria-label="Тема оформления">
 <label class="theme"><img class="tile-preview" src="background.jpg" alt=""><span class="theme-meta"><input type="radio" name="theme" value="plain" checked><span><b>Обычное</b><small>Фирменное оформление без новогоднего декора.</small></span></span></label>
@@ -275,7 +292,21 @@ body input[type="file"]::file-selector-button { border-radius: 3px !important; }
 <label class="theme"><img class="tile-preview" src="christmas-palace.webp" alt="Превью темы Рождественский дворец"><span class="theme-meta"><input type="radio" name="theme" value="palace"><span><b>Рождественский дворец</b><small>Бархатные банты, золотые игрушки, подарки и снежные веточки.</small></span></span></label>
 </fieldset>
 <div class="save-row"><span>После сохранения оформление изменится на сайте и в админке на ПК и телефоне.</span><button type="submit" id="saveTheme" disabled>Сохранить</button></div>
-<p class="msg" id="appearanceMsg" role="status" aria-live="polite"></p></form></section>
+<p class="msg" id="appearanceMsg" role="status" aria-live="polite"></p></form></div>
+<div id="appearanceStylePane" aria-labelledby="siteStyleTitle" hidden>
+ <div class="head"><div><h2 id="siteStyleTitle">Стиль сайта</h2><p class="intro">Выберите форму кнопок и блоков сайта салона, включая витрину подарков.</p></div><span class="running">Сейчас активно: <b id="siteStyleCurrent">Загрузка…</b></span></div>
+ <form id="siteStyleForm"><fieldset class="themes" disabled aria-label="Стиль сайта">
+<label class="theme"><span class="style-preview cozy" aria-hidden="true">
+<span class="sample-tabs"><span>Массаж</span><span>Spa-ритуалы</span></span>
+<span class="sample-card">Лечебный массаж<span class="sample-bottom"><span>2 000 ₽</span><span class="sample-button">Записаться</span></span></span></span>
+<span class="theme-meta"><input type="radio" name="siteStyle" value="cozy" checked><span><b>Уютный стиль</b><small>Текущий мягкий дизайн со скруглёнными углами.</small></span></span></label><label class="theme"><span class="style-preview strict" aria-hidden="true">
+<span class="sample-tabs"><span>Массаж</span><span>Spa-ритуалы</span></span>
+<span class="sample-card">Лечебный массаж<span class="sample-bottom"><span>2 000 ₽</span><span class="sample-button">Записаться</span></span></span></span>
+<span class="theme-meta"><input type="radio" name="siteStyle" value="strict"><span><b>Строгий стиль</b><small>Прямоугольные кнопки и карточки, минимальное скругление.</small></span></span></label>
+ </fieldset>
+ <div class="save-row"><span>Применяется к сайту салона на ПК и телефонах. Оформление главной и женский клуб не изменяются.</span><button type="submit" id="saveSiteStyle" disabled>Сохранить</button></div>
+ <p class="msg" id="siteStyleMsg" role="status" aria-live="polite"></p></form>
+</div></section>
   <section id="giftsPanel" class="hidden" aria-labelledby="giftsHeading">
    <style>
    #giftsPanel [hidden]{display:none!important}
@@ -604,6 +635,7 @@ const clubVideoCategories=mountVideoCategoryAdmin({db,auth,root:$('clubVideosBox
 const clubEventCategories=mountEventCategoryAdmin({db,auth,root:$('clubEventsBox')});
 const clubHomeContent=mountClubHomeAdmin({db,root:$('clubHomeContentBox')});
 const appearance=appearanceEditor();
+const salonStyle=salonStyleEditor();
 const leavePanel=next=>clients.requestLeave(()=>activeAdminSection==='gifts'?gifts.requestLeave(next):activeAdminSection==='club'?club.requestLeave(next):next());
 function showClubView(view){
   clubCardOpen=false;
@@ -656,7 +688,7 @@ function showSection(section) {
     $(key+'Panel').classList.toggle('hidden',key!==section);
     $(key+'Tab').setAttribute('aria-pressed',String(key===section));
   }
-  if(section==='appearance')appearance.start();
+  if(section==='appearance'){appearance.start();salonStyle.resume();}
   if(section==='club'){showClubView('applications');club.start();}
   else {$('clubMembersTab').setAttribute('aria-pressed','false');$('clubVideosTab').setAttribute('aria-pressed','false');$('clubEventsTab').setAttribute('aria-pressed','false');$('clubHomeContentTab').setAttribute('aria-pressed','false');}
   clients.sections(section==='clients');if(section==='clients')clients.salon();finance.show(section==='finance');
@@ -758,7 +790,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('outBtn').addEventListener('click',()=>leavePanel(()=>signOut(auth)));
 
 onAuthStateChanged(auth, user => {
-  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();club.clear();clubVideoCategories.clear();clubEventCategories.clear();clubHomeContent.clear();
+  certificateDenominations.clear();reviews.clear();gifts.clear();appearance.clear();salonStyle.clear();club.clear();clubVideoCategories.clear();clubEventCategories.clear();clubHomeContent.clear();
   if(!user)daily.auth(null);
   $('loginView').classList.toggle('hidden', !!user);
   $('adminView').classList.toggle('hidden', !user);
@@ -813,6 +845,63 @@ function appearanceEditor(){
   finally{if(token===generation){saving=false;render();}}
  });
  return {start,clear(){generation++;stop?.();stop=null;live=null;ready=false;saving=false;select('plain');applyTheme('plain');status.textContent='';render();}};
+}
+
+function salonStyleEditor(){
+ const home=$('appearanceHomeTab'), styleTab=$('appearanceStyleTab'),
+  homePane=$('appearanceHomePane'), stylePane=$('appearanceStylePane'),
+  form=$('siteStyleForm'), choices=form.querySelector('fieldset'),
+  save=$('saveSiteStyle'), status=$('siteStyleMsg'), current=$('siteStyleCurrent');
+ const ref=doc(db,'settings','siteStyle'), labels={cozy:'Уютный стиль',strict:'Строгий стиль'};
+ let stop=null,live=null,ready=false,saving=false,generation=0,chosenTab='home';
+ const selected=()=>form.elements.siteStyle.value;
+ const select=value=>{form.elements.siteStyle.value=value;};
+ function render(){
+  choices.disabled=!ready||saving;
+  save.disabled=!ready||saving||live===selected();
+  current.textContent=live===null?(ready?labels.cozy:'—'):labels[live];
+ }
+ function start(){
+  if(stop)return;
+  const token=++generation;
+  status.textContent='Загружаем стиль…';render();
+  stop=onSnapshot(ref,{includeMetadataChanges:true},snapshot=>{
+   if(token!==generation||snapshot.metadata.hasPendingWrites||snapshot.metadata.fromCache)return;
+   const next=snapshot.data()?.style==='strict'?'strict':'cozy';
+   if(live===null||selected()===live)select(next);
+   live=next;
+   if(!ready){ready=true;status.textContent='';}
+   render();
+  },()=>{
+   if(token!==generation)return;
+   stop=null;ready=false;status.textContent='Не удалось загрузить стиль. Откройте вкладку снова.';render();
+  });
+ }
+ function show(tab){
+  chosenTab=tab;
+  const isStyle=tab==='style';
+  home.setAttribute('aria-pressed',String(!isStyle));styleTab.setAttribute('aria-pressed',String(isStyle));
+  homePane.hidden=isStyle;stylePane.hidden=!isStyle;
+  if(isStyle)start();
+ }
+ home.addEventListener('click',()=>show('home'));
+ styleTab.addEventListener('click',()=>show('style'));
+ form.addEventListener('change',()=>{status.textContent='';render();});
+ form.addEventListener('submit',async e=>{
+  e.preventDefault();if(save.disabled||!ready||saving)return;
+  const next=selected(),token=generation;
+  if(!Object.hasOwn(labels,next))return;
+  saving=true;status.textContent='Сохраняем стиль…';render();
+  try{
+   await setDoc(ref,{style:next});
+   if(token===generation){live=next;status.textContent='Сохранено. Стиль сайта салона и витрины подарков обновлён.';}
+  }catch{
+   if(token===generation)status.textContent='Не удалось сохранить стиль. Проверьте соединение и повторите.';
+  }finally{if(token===generation){saving=false;render();}}
+ });
+ return {resume(){if(chosenTab==='style')start();},clear(){
+  generation++;stop?.();stop=null;live=null;ready=false;saving=false;select('cozy');status.textContent='';show('home');render();
+ }};
 }
 
 function showGlobal(text, isErr) {
