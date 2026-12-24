@@ -59,6 +59,19 @@ label{display:grid;gap:5px;font-size:12px;color:var(--muted)}
 .admin-nav button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
 .admin-primary{margin-bottom:0;padding:0 0 12px;border-bottom:1px solid var(--line)}
 .admin-subnav{margin-bottom:16px;padding:11px 0}
+/* Studio workflow: daily operations | sales | finance. */
+#studioSubnav>button{position:relative}
+@media(min-width:851px){
+ #studioSubnav{flex-wrap:nowrap}
+ #studioSubnav>button{flex:1 1 auto;min-width:0;padding:10px 10px;white-space:nowrap}
+ #studioSubnav>#coursesTab,#studioSubnav>#financeTab{margin-left:10px}
+ #studioSubnav>#coursesTab::before,#studioSubnav>#financeTab::before{content:"";position:absolute;pointer-events:none;left:-11px;top:20%;bottom:20%;width:1px;background:var(--line)}
+}
+@media(max-width:850px){
+ #studioSubnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+ #studioSubnav>button{min-width:0;width:100%}
+ #studioSubnav>#financeTab::before{content:"";position:absolute;pointer-events:none;left:-5px;top:20%;bottom:20%;width:1px;background:var(--line)}
+}
 #adminView .admin-subnav[hidden]{display:none}
 #bookingToday[aria-pressed="true"],#allDates[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-2px;box-shadow:inset 0 0 0 1px var(--gold);background:rgba(201,139,60,.20);border-color:var(--gold);color:#fff1d4;font-weight:600}
 #allDates:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
@@ -204,7 +217,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <button id="clubWorkspace" type="button" aria-controls="clubSubnav clubPanel" aria-pressed="false">Женский клуб <span id="clubWorkspaceCount" class="badge new hidden">0</span></button>
   </nav>
   <nav class="admin-nav admin-primary" id="salonNav" aria-label="Главное меню салона">
-   <button id="dailySummaryToggle" type="button" aria-haspopup="dialog" aria-controls="dailySummary">Сводки дня</button>
+   <button id="dailySummaryToggle" type="button" aria-haspopup="dialog" aria-controls="dailySummary">Сводка дня</button>
    <button id="studioGroup" type="button" aria-controls="studioSubnav" aria-pressed="true">Работа студии</button>
    <button id="editorGroup" type="button" aria-controls="editorSubnav" aria-pressed="false">Редактор сайта</button>
   </nav>
@@ -214,7 +227,6 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <button id="clientsTab" type="button" aria-controls="clientsPanel" aria-pressed="false">Клиенты</button>
    <button id="coursesTab" type="button" aria-controls="coursesPanel" aria-pressed="false">Курсы</button>
    <button id="certificatesTab" type="button" aria-controls="certificatesPanel" aria-pressed="false">Сертификаты <span id="certCount" class="badge new hidden">0</span></button>
-   <button id="reviewsTab" type="button" aria-controls="reviewsPanel" aria-pressed="false">Отзывы <span id="reviewsCount" class="badge new hidden">0</span></button>
    <button id="financeTab" type="button" aria-controls="financePanel" aria-pressed="false">Финансы</button>
   </nav>
   <nav class="admin-nav admin-subnav" id="editorSubnav" aria-label="Редактор сайта" hidden>
@@ -224,6 +236,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
    <button id="aboutTab" type="button" aria-controls="aboutPanel" aria-pressed="false">О студии</button>
    <button id="contactsTab" type="button" aria-controls="contactsPanel" aria-pressed="false">Контакты</button>
    <button id="appearanceTab" type="button" aria-controls="appearancePanel" aria-pressed="false">Оформление</button>
+   <button id="reviewsTab" type="button" aria-controls="reviewsPanel" aria-pressed="false">Отзывы <span id="reviewsCount" class="badge new hidden">0</span></button>
   </nav>
   <nav class="admin-nav admin-subnav" id="clubSubnav" aria-label="Женский клуб" hidden>
    <button id="clubTab" type="button" aria-controls="clubApplicationsBox" aria-pressed="false">Заявки <span id="clubCount" class="badge new hidden">0</span></button>
@@ -501,7 +514,7 @@ html:is([data-admin-theme="winter"],[data-admin-theme="crystal"],[data-admin-the
 <dialog id="dailySummary" aria-labelledby="dailyTitle">
  <button type="button" class="daily-close ghost" aria-label="Закрыть сводку">×</button>
  <p class="daily-brand">Alzhelisa · <span class="daily-date"></span></p>
- <h2 id="dailyTitle" tabindex="-1">Сводки дня</h2>
+ <h2 id="dailyTitle" tabindex="-1">Сводка дня</h2>
  <p class="daily-asof"></p>
  <section class="daily-welcome">
   <div class="daily-grid" role="tablist" aria-label="Списки сводки">
@@ -565,7 +578,7 @@ let services = [];
 
 let bookings=[], bookingReady=false, stopBookings=null, stopSchedule=null;
 let schedule=null, scheduleDirty=false, scheduleReady=false, scheduleSaving=false, busyActions=new Set();
-const adminGroups={studio:['bookings','schedule','clients','courses','certificates','reviews','finance'],editor:['services','denominations','gifts','about','contacts','appearance'],club:['club']};
+const adminGroups={studio:['bookings','schedule','clients','courses','certificates','finance'],editor:['services','denominations','gifts','about','contacts','appearance','reviews'],club:['club']};
 const adminSections=Object.values(adminGroups).flat();
 const lastAdminSection={studio:'bookings',editor:'services',club:'club'};
 let activeAdminGroup='studio',activeAdminSection='bookings',lastSalonGroup='studio',activeClubView='applications',clubCardOpen=false;
